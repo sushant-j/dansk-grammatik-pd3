@@ -195,10 +195,11 @@ Three commitments follow from that:
 ```
 app/                       expo-router screens
   _layout.tsx              root Stack: fonts, onboarding gate, trainers push over the tabs
-  (tabs)/_layout.tsx       bottom tabs: Today · Practise · Exam · Progress
+  (tabs)/_layout.tsx       bottom tabs: Path · Today · Practise · Exam · Speak · Progress
   (tabs)/index.tsx         Today: exam countdown + the one thing to do next
   (tabs)/practise.tsx      every trainer, grouped by skill, with mastery bars
   (tabs)/exam.tsx          exam guide + oral topics + writing practice
+  (tabs)/speaking.tsx      Speak: your own oral topic (owner-only, see below)
   (tabs)/progress.tsx      overall mastery, streak, per trainer, grammar map
   train.tsx                the schema trainer
   write.tsx                writing studio
@@ -291,7 +292,10 @@ src/
     vocab/GapFill.tsx        gap-fill vocab card (tap or type)
     vocab/SwipeToGrade.tsx   swipe a flashcard right/left to grade it
     vocab/useCardKeys.ts     web keyboard shortcuts for the flashcards
-    vocab/SpeakButton.tsx    Danish read-aloud (expo-speech)
+    vocab/SpeakButton.tsx    Danish read-aloud: recorded clip (play/pause) or device voice
+    vocab/danishVoice.ts     picks the most natural Danish voice; per-device choice
+    vocab/VoicePicker.tsx    Settings → Danish voice
+    vocab/clips.ts           recorded-clip player (signed URLs registered at runtime)
     vocab/DailyGoal.tsx      today's cards against the daily goal
     Snackbar.tsx             short confirmation with Undo
 supabase/
@@ -477,6 +481,27 @@ task's ladder lives in its JSON (`examples`), so it stays private too:
 
 3. With the items in `content-private/writing/` (gitignored), run
    `npm run writing:upload`. It validates everything, then uploads what changed.
+
+### Speaking practice (your own Delprøve 1 topic)
+
+The Speak tab shows a learner's own prepared topic:
+- a monologue with a 2-minute timer;
+- a one-sheet notes version;
+- likely follow-up questions with model answers;
+- a word bank with ordnet.dk links;
+- a reading pack.
+
+A prepared monologue is personal, so neither the topic nor its audio ships with the app. Only the types and the validator do (`src/content/speaking/topic.ts`). Other accounts see an empty state.
+
+1. In the SQL editor, run `supabase/migrations/0005_speaking.sql`. It creates the `speaking_items` table and the private `speaking-audio` bucket, and both are readable only by their `owner`.
+2. Put the topic in `content-private/speaking/my-topic.json` (gitignored). `npm test` validates it there.
+3. For natural audio, add `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` to `.env.local`. These come from an Azure Speech resource; the Free F0 tier is plenty. Never give them an `EXPO_PUBLIC_` prefix. Then run `npm run speaking:audio`.
+   - It records every text that has a play button with `da-DK-ChristelNeural`, into `content-private/speaking/audio/`.
+   - Only changed texts are recorded again.
+   - Add `-- --voice da-DK-JeppeNeural` to switch voice.
+4. Run `npm run speaking:upload`. It validates the topic, then uploads it with its clips.
+   - The owner is `SPEAKING_OWNER`, or `WRITING_SAMPLES_OWNER` if that is not set.
+   - The app signs clip links for 12 hours. Without clips, the app uses the best Danish voice on the device.
 
 ### Vocabulary sets and suggested meanings
 

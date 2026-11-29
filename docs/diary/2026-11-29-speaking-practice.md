@@ -1,0 +1,308 @@
+# Diary: Speaking practice for the learner's own oral topic
+
+The learner has finished the reading and writing paths and moved on to PD3 *mundtlig kommunikation*, Delprøve 1. Here the language school assigns each learner a topic, and the learner presents it for about 2 minutes before answering follow-up questions. This session built a Speak tab for that one topic. It has five parts:
+- a draft monologue with a 2-minute timer;
+- a notes sheet;
+- the follow-up questions an examiner is likely to ask, with model answers;
+- a word bank;
+- a reading pack of recent sources.
+
+The session also improved read-aloud: the app now picks the best Danish voice on the device, there is a voice picker, there are links to native-speaker recordings, and Azure neural audio is pre-recorded for the topic's texts. A prepared monologue is personal, so the topic content and its audio are kept out of this repo and the app bundle. They live in owner-only Supabase storage. This diary describes the topic only in general terms, and personal details in the user's prompts are redacted.
+
+## Step 1: Start the app and plan the speaking material
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Start this project locally, and let's make a plan to create study/prep material for speaking part. For speaking, I already have my topic for 1st part. And want to create a draft 2-min monologue for that, along with related questions an examiner would ask. Also along the monologue, I want to get recent related articles, news, etc. that I can read and get context about my speaking topic. The topic for me is: "[redacted: the learner's assigned topic]"
+**Interpretation:** Start the Expo web dev server, see what oral material already exists, and propose a plan: research first, then a monologue, examiner questions, a word bank and a delivery format. The user chose "in the app" and supplied a personal angle in later messages (redacted here).
+**Inferred intent:** Prepare a believable, well-timed Delprøve 1 presentation, and be ready for the follow-up questions.
+
+### What I did
+- Started `npx expo start --web` on port 8081.
+- Reviewed the existing oral content:
+  - `/topics`, the Delprøve 2 archive;
+  - the speaking section of `/src/content/examGuides.ts`;
+  - the Delprøve 1 forecast in `/src/content/guesses2026.ts`.
+  None of it covers a learner's own Delprøve 1 topic.
+- A research subagent built a reading pack of 14 sources. Each one was checked with WebFetch, and membership figures were taken from the Danmarks Statistik Statbank API. A second check verified local facts the monologue uses against lex.dk.
+- Drafted the monologue (275 words) and 14 follow-up questions, sorted into the exam's four question types: clarify, elaborate, explain, take a position.
+
+### Why
+The monologue should rest on current, sourced facts, and the follow-up questions should come from what the monologue says, because that is how the examiner builds them.
+
+### What worked
+Verifying each URL and reading figures from Statbank kept invented numbers out of the reading pack.
+
+### What didn't work
+Several sources could not be used:
+- Københavns Stift's 2024 report on social work in the parishes returned 404.
+- The Fællesfonden budget 2026 PDF returned 404.
+- Lovguiden returned HTTP 429.
+- ft.dk and loc.gov returned 403.
+- Four Altinget sources are paywalled. Only their introductions were read, and they are marked as paywalled.
+
+### What I learned
+The church's social work is the weakest-sourced angle. No 2025–2026 source on grief groups or night cafés could be verified.
+
+### What was tricky
+I wanted a personal angle that sounds real without inventing experiences. The user supplied true details to build on.
+
+### What warrants review
+A native speaker has not read the Danish.
+
+### Future work
+Find a local, sourced example of the church's social work.
+
+## Step 2: The Speak tab, home shortcut and Exam row
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Yes, let's the build the page. In fact, since I have cleared the writing and reading paths, let's make a shortcut on the home page for opening the speaking practice page. Maybe a tab on the bottom nav as well.
+**Interpretation:** Build the speaking page as a sixth bottom tab, add a shortcut card to the Path (home) tab, and add a row to the Exam tab.
+**Inferred intent:** Make speaking practice the first thing in reach.
+
+### What I did
+- Read the SDK 57 tabs docs, as `/AGENTS.md` asks. JavaScript `Tabs` and `Tabs.Screen` are still current, and NativeTabs is opt-in.
+- Added `/app/(tabs)/speaking.tsx`, with five panes:
+  - **Talk:** a stopwatch that turns green between 1:45 and 2:15, and the monologue sections with read-aloud and an English toggle;
+  - **Notes:** the one-sheet notes;
+  - **Q&A:** model answers stay hidden until tapped, and there are phrases for getting unstuck;
+  - **Words:** with en/et marked;
+  - **Read:** the reading pack, with the facts the monologue uses linked to their sources.
+- Registered the Speak tab, with a mic icon, in `/app/(tabs)/_layout.tsx`.
+- Added a shortcut card to `/app/(tabs)/index.tsx` and a "My speaking topic" row to `/app/(tabs)/exam.tsx`.
+
+### Why
+A tab keeps the page one tap away for the rest of exam prep.
+
+### What worked
+In the browser (signed in), the Talk pane, the reveal on the Q&A pane and the home card all rendered and worked.
+
+### What didn't work
+My first attempt to fetch the web bundle wrote to a wrong path: `ugrep: warning: …/scratchpad/b.js: No such file or directory`. Re-running with the correct path and `lazy=false` worked. The bundle was 12.9 MB, and the new strings compiled in.
+
+### What I learned
+The dev bundle with `lazy=false` is a quick way to check what the app ships, without running a full export.
+
+### What was tricky
+Six tabs on a narrow phone may be tight. This was not checked at phone width.
+
+### What warrants review
+The tab bar at 375px width.
+
+### Future work
+None.
+
+## Step 3: Iterating the monologue's angle
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Change the first about me choosing the topic, as I was assigned it. Instead replace it with something relevant about the topic as the introduction. / I think the angle from the introduction and rest of the topic is a bit risky […] Could there be a more neutral/positive angle? / Let's try this. Also, can you confirm the part about "[redacted: topic focus]" is being addressed adequately? / Yes for both. Let's do it.
+**Interpretation:** Rewrite the introduction. Swap a potentially sensitive framing for a neutral one that runs through the whole talk. Check that every section serves the topic's stated focus, and add one more follow-up question.
+**Inferred intent:** A presentation that stays on the assigned focus and leads the examiner towards questions the learner has prepared for.
+
+### What I did
+- Revised the monologue through drafts 2 to 4.
+  - The introduction now opens on the topic itself.
+  - A contested statistic was dropped from the talk; it remains only as background in the reading pack.
+  - The two sections that drifted were turned back towards the topic's focus.
+- Added one position question.
+- Kept the length at 240–300 words (293 at the end), checked by a test.
+
+### Why
+PD3 grades language, not opinions. A neutral framing keeps the follow-up questions on prepared ground.
+
+### What worked
+A section-by-section table of time against relevance made it clear what to change.
+
+### What didn't work
+Nothing failed in this step.
+
+### What I learned
+At 293 words the talk is near the top of the 2-minute range. One sentence is marked as the first thing to cut.
+
+### What was tricky
+Moving a detail out of the monologue without losing it. It now sits in a follow-up answer.
+
+### What warrants review
+None beyond a native-speaker read.
+
+### Future work
+None.
+
+## Step 4: Better read-aloud voices and ordnet.dk links
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** The text to speech is really generic and not at all sounding like a real danish speaker. What's the best, perhaps free, option to get a realistic text to speech for practising the pronouciations? / Let's do the first two now, and then go for the Azure thing after that
+**Interpretation:** Make the app pick the best Danish voice the browser has and add a voice picker. Link words to Den Danske Ordbog recordings. Azure comes next.
+**Inferred intent:** Hear Danish that is good enough to copy.
+
+### What I did
+- Added `/src/ui/vocab/danishVoice.ts`.
+  - It ranks the device's Danish voices: Natural/neural first, then Premium, then Enhanced, then basic.
+  - It keeps the user's pick per device (`skema-voice-v1`, not synced, because voice ids differ between browsers).
+  - It gives up on voice loading after 2 seconds.
+- `SpeakButton` now speaks through `speakDanish`.
+- Added a "Danish voice" section to Settings (`/src/ui/vocab/VoicePicker.tsx`), with a hint to use Edge for its neural voices.
+- Added a hint on the Talk pane that links to Settings.
+- Added an "ordnet ↗" link to each word, with a `lookup` field for phrases and inflected forms.
+- Added tests in `/src/ui/vocab/danishVoice.test.ts`.
+
+### Why
+expo-speech only sets `language: 'da-DK'`, so the browser picks its most basic voice. In Chrome on macOS that is "Sara".
+
+### What worked
+In the browser, Settings listed the voices correctly. On this machine Chrome has only "Sara".
+
+### What didn't work
+`curl -s -L "https://ordnet.dk/ddo/ordbog?query=sogn"` returned `401`. In a real browser the same URL opens the entry, with a play button under "Udtale". The 401 is bot protection, not a broken link.
+
+### What I learned
+expo-speech's web `speak()` uses `voices[Math.max(0, findIndex(...))]`. An unknown voice id therefore silently becomes the first voice in the list, in any language. So the app passes only an id it has just seen on the device.
+
+### What was tricky
+Voices load asynchronously, but pressing a button has to speak at once. The list is cached at module level and preloaded when a button mounts.
+
+### What warrants review
+Edge's Christel and Jeppe voices were not tested in Edge itself.
+
+### Future work
+None.
+
+## Step 5: Azure neural audio
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** I have a resource here: [screenshot] / Creating a personal azure account. Is this okay? [screenshot] / Completed. Go ahead and run it.
+**Interpretation:** Pre-record every text that has a play button with Azure's da-DK neural voice, and play those clips instead of device speech.
+**Inferred intent:** Hear the same natural voice on every device, including a phone.
+
+### What I did
+- Added `/scripts/speaking-audio.mjs` (`npm run speaking:audio`).
+  - It reads `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` from `.env.local`.
+  - It sends SSML to the Azure TTS REST endpoint for `da-DK-ChristelNeural` at -5% speed.
+  - Each clip is named by a hash of voice + text, so only edited sentences are regenerated and stale clips are deleted.
+  - It waits out 429 responses using `Retry-After`, because of the free-tier limits.
+- Generated 81 clips (7,890 characters, 3.6 MB).
+- In the browser, a section's play button loaded its clip. I checked this with `performance.getEntriesByType('resource')`.
+
+### Why
+Recorded clips sound the same on every device and every browser.
+
+### What worked
+The run made 81 clips and needed no retries.
+
+### What didn't work
+The first resource the user showed belonged to their employer: a paid Standard tier with cost-centre tags. I raised this before using it, and the user created a personal Free F0 resource instead.
+
+### What I learned
+The free tier easily covers this: about 8,000 characters against a monthly allowance of 500,000.
+
+### What was tricky
+Keeping the key out of the bundle. It has no `EXPO_PUBLIC_` prefix and is read only by the script.
+
+### What warrants review
+The clips were checked to load, but nobody has listened to them yet.
+
+### Future work
+Re-run `speaking:audio` and then `speaking:upload` after every content edit.
+
+## Step 6: Owner-only storage, and play/pause
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Move this to owner only storage, that makes sense / Starting and stopping the playback resets the progress. Is it possible that it's more like a play and pause?
+**Interpretation:**
+- Take the personal topic and its audio out of the repo, the bundle and `public/`, and serve them only to their owner, following the pattern of the writing samples.
+- Make clip buttons play, pause and resume.
+
+**Inferred intent:** Keep personal material private once the site is deployed, and make it easy to replay a part of a recording.
+
+### What I did
+- **Moved the content:**
+  - the topic now lives in `content-private/speaking/my-topic.json` (git-ignored);
+  - the audio and its manifest moved from `public/audio/speaking/` and `src/content/speaking/audio.json` to `content-private/speaking/`.
+  - `/src/content/speaking/topic.ts` now holds only types, helpers, `spokenTexts()` and `validateSpeakingTopic()`.
+- **Database:** `/supabase/migrations/0005_speaking.sql` adds:
+  - a `speaking_items` table, readable only by its owner;
+  - a private `speaking-audio` bucket, with a select policy limited to the owner's own folder (`<uid>/`).
+- **Upload:** `/scripts/upload-speaking.mjs` (`npm run speaking:upload`, which validates first) upserts the topic, with text→object-path pairs, uploads only missing clips and removes stale ones.
+- **Loading in the app:** `/src/speaking/store.ts` loads the topic with a per-account cache, signs every clip link for 12 hours in one `createSignedUrls` call, and registers the links with the clip player.
+- **Player:** `/src/ui/vocab/clips.ts` is now a zustand store, so buttons that have already rendered pick up clips when they arrive. It does play/pause/resume, and falls back to device speech if a clip fails, for example when its link has expired.
+- **Screens:**
+  - the Speak tab shows an empty state for accounts without a topic;
+  - the home card appears only when a topic has loaded, and takes its title from the data;
+  - the voice-picker sample sentence is now neutral.
+- **Tests:** `/src/content/speaking/topic.test.ts` runs the validator on an inline fixture. `/src/content/speaking/private.test.ts` checks the real topic, and that every spoken text has a clip, when `content-private/speaking/` is present.
+
+### Why
+The repo is public and the web build is a static bundle. A prepared monologue with personal details belongs with the owner-only writing samples, not in `public/`.
+
+### What worked
+- I grepped the non-lazy dev bundle for personal terms and monologue phrases after the move. It had 0 hits for each.
+- I grepped `dist/` after `build:web`; it had no audio and no personal text.
+
+### What didn't work
+`npm run speaking:upload` run before the migration failed with: `Upload of f870b031b6c4342f.mp3 failed: Bucket not found`. This is expected until 0005 is applied. The bucket listing did not error and returned empty, so the failure only showed on the first upload.
+
+### What I learned
+A plain module-level map of clips would never re-render buttons that had already mounted. It needs a subscribable store.
+
+### What was tricky
+Signed links expire. They are re-signed on each load, and a clip that fails falls back to device speech instead of going silent.
+
+### What warrants review
+- The owner-only path has not been run end to end: the migration is not applied yet, so nothing has been uploaded.
+- The storage policy was written from the documented `storage.foldername(name)[1]` pattern and has not yet been exercised.
+
+### Future work
+- Apply 0005, run `npm run speaking:upload`, and check in the browser that clips load from `supabase.co/storage` signed URLs.
+
+## Step 7: Rename /ship to /release
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Okay, ship it / /ship / Rename the ship command / /release
+**Interpretation:** The project's `/ship` skill no longer started. Rename it and release.
+**Inferred intent:** Keep the one-command release routine working.
+
+### What I did
+- Moved `.claude/skills/ship/` to `.claude/skills/release/`.
+- Changed its `name` to `release`, and its own references to `/release`.
+- Left past diary entries as they were, because they are a record of what happened.
+
+### Why
+Claude Code now has a built-in `/ship`, which takes over the name, and that one declines to run here.
+
+### What worked
+`/release` was picked up straight away and started this release.
+
+### What didn't work
+`/ship` printed only: "/ship didn't start. The message before this command says why."
+
+### What I learned
+Project skills can be shadowed by built-in commands that share their name.
+
+### What was tricky
+Nothing else.
+
+### What warrants review
+None.
+
+### Future work
+None.

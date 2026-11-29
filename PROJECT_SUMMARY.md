@@ -108,6 +108,7 @@ The noun, adjective, verb, comma, spelling and vocabulary trainers follow the sa
 | `src/writing/*.ts` | Writing drafts store (local, per user), private items loader (`writing_items`, per-user cache), structure checks (`analyse.ts`), annotation segmenting, the review-prompt builder |
 | `scripts/upload-writing.mjs` | Uploads `content-private/writing/*.json` (official past tasks; learner samples readable only by `WRITING_SAMPLES_OWNER`) to `writing_items` |
 | `app/topics/index.tsx`, `[id].tsx`, `practice.tsx`, `practice/[id].tsx` | Oral-exam topic archive with search and year filter, topic Q&A with model answers, practice topics |
+| `app/(tabs)/speaking.tsx`, `src/speaking/store.ts` | Speak tab: the learner's own Delprøve 1 topic (monologue + 2-minute timer, notes, follow-up Q&A, words, reading), loaded from owner-only Supabase storage with recorded Azure neural audio |
 | `app/exam.tsx` | Exam guide with a PD3 / PD2 / FVU switcher, driven by `src/content/examGuides.ts` (format, timings, tips, links to official sample PDFs and the FVU rules) |
 | `app/progress.tsx` | Overall mastery, daily streak, per-trainer progress |
 | `app/settings.tsx` | Theme (System/Light/Dark), target exam, exam date |
@@ -174,7 +175,7 @@ The noun, adjective, verb, comma, spelling and vocabulary trainers follow the sa
 
 | Feature | Status | Evidence |
 |---|---|---|
-| **Conversational Danish practice** | ❌ Not implemented as conversation | No chat UI, no LLM call, no speech input or output (no audio dependencies in `package.json`; nothing in `app/`). The nearest thing is the oral-exam Q&A archive: learners read a real exam question, answer aloud on their own, then reveal a fixed model answer (`app/topics/[id].tsx`, `src/content/topics.ts`). That's static content, not dialogue. |
+| **Conversational Danish practice** | ❌ Not implemented as conversation | No chat UI, no LLM call, no speech input. Speech output exists: read-aloud through the device's best Danish voice (`src/ui/vocab/danishVoice.ts`), and pre-recorded Azure neural clips for the Speak tab (`scripts/speaking-audio.mjs`). The nearest thing is the oral-exam Q&A archive: learners read a real exam question, answer aloud on their own, then reveal a fixed model answer (`app/topics/[id].tsx`, `src/content/topics.ts`). That's static content, not dialogue. |
 | **Contextual translations** | 🟡 Partial: static only | Each vocabulary entry carries `glossEn`, a Danish `definitionDa`, an `example` sentence from the topic archive, and `exampleEn` (`src/content/vocabulary.ts`, shown in `app/vocab.tsx`). Each word-order exercise has an English `gloss` (`src/grammar/types.ts`). **On-demand, for picked-out words:** a word selected in a reading text and added to a vocabulary set gets a suggested English meaning from DeepL, with its sentence passed as context (`supabase/functions/gloss`, `src/vocabSets/gloss.ts`). The key lives in a Supabase secret. Words the deck already has use the deck's gloss instead. There is still no translation of whole texts. |
 | **Adaptive lesson generation** | 🟡 Partial: adaptive *selection*, not *generation* | Exercises are hand-written. What adapts is which item comes next. `nextExercise()` (`src/profile/store.ts`) scores each exercise by `(1 − weakest targeted rule strength) + unseen bonus + not-yet-solved bonus + target-exam bonus − repeat penalty + jitter`. The per-domain `next*Question()` functions (e.g. `src/profile/nounStore.ts`) and `nextWord()` (`src/profile/vocabStore.ts`) pick the weakest rule or word first. Strength decays with a 12-day half-life (`HALF_LIFE_DAYS`, `src/profile/mastery.ts`). `buildStudyPlan()` (`src/profile/studyplan.ts`) paces work against an exam date. **No content is generated.** |
 | **Grammar features** | ✅ Implemented | See below |
@@ -295,7 +296,7 @@ What isn't tested:
 **Obvious improvements**
 1. Build the `/review` proxy and pass the real weak rules and target exam.
 2. Generate exercises from templates or with an LLM, with checking, to grow the pool.
-3. Add speaking practice: TTS for model answers, then speech-to-text plus LLM role-play.
+3. Speaking practice: TTS for model answers is done (Speak tab, neural clips); next is speech-to-text plus LLM role-play.
 4. Add export/import or cloud sync for progress.
 5. Add component and E2E tests (e.g. React Native Testing Library or Playwright on the web build).
 6. Add a PD2 oral picture-topic bank and FVU-style spelling and reading exercises.

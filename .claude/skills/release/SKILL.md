@@ -1,12 +1,12 @@
 ---
-name: ship
-description: Ship the current work: verify (typecheck, tests, web build), write the diary entry, update docs and memory, commit, merge or push to main, and watch the Vercel production deployment until it is Ready. Use when the user types /ship or asks to "ship it", "push and deploy", or "wrap up so I can clear context".
+name: release
+description: Ship the current work: verify (typecheck, tests, web build), write the diary entry, update docs and memory, commit, merge or push to main, and watch the Vercel production deployment until it is Ready. Use when the user types /release or asks to "ship it", "push and deploy", or "wrap up so I can clear context".
 ---
 
-# Ship
+# Release
 
 Ship whatever this session built, so that the user can clear context afterwards.
-Typing `/ship` is the user's go-ahead to commit and to push to `main`. Nothing else
+Typing `/release` is the user's go-ahead to commit and to push to `main`. Nothing else
 is pre-approved. Ask before force-pushing, before rewriting history, and before
 applying a database migration.
 
