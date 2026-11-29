@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { WORLDS, worldTitle, type PathUnit, type PathWorld } from '../../src/path/curriculum';
 import type { PathState } from '../../src/path/progress';
 import { usePathState } from '../../src/path/store';
+import { usePrivateSpeaking } from '../../src/speaking/store';
 import { Screen } from '../../src/ui/Screen';
 import {
   CrackChip,
@@ -30,6 +31,7 @@ export default function PathScreen() {
   const t = useTheme();
   const router = useRouter();
   const state = usePathState();
+  const speaking = usePrivateSpeaking().topic;
 
   // The current world starts open; the rest start folded. Within the current
   // world, finished units start folded so the open work is what shows.
@@ -77,6 +79,46 @@ export default function PathScreen() {
           </Txt>
         </View>
       </Card>
+
+      {/* ── Shortcut: speaking practice (only when this account has a topic) ── */}
+      {speaking ? (
+      <Pressable
+        onPress={() => router.push('/speaking' as never)}
+        accessibilityRole="button"
+        accessibilityLabel="Speaking practice"
+      >
+        {({ pressed }) => (
+          <Card tone="accent" style={pressed ? { opacity: 0.8 } : undefined}>
+            <View style={[s.row, { gap: t.space(3) }]}>
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: t.radius.md,
+                  backgroundColor: t.c.accent,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="mic" size={22} color={t.c.surface} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Label color={t.c.accent}>Speaking practice</Label>
+                <Txt variant="heading" numberOfLines={2}>
+                  {speaking.title}
+                </Txt>
+                <Txt variant="label" color={t.c.textMuted}>
+                  Timer · notes sheet · follow-up questions · reading
+                </Txt>
+              </View>
+              <Txt variant="title" color={t.c.accent} style={{ fontSize: 20, lineHeight: 22 }}>
+                ›
+              </Txt>
+            </View>
+          </Card>
+        )}
+      </Pressable>
+      ) : null}
 
       {/* ── Worlds ──────────────────────────────────────────────────── */}
       {WORLDS.map((w) => (

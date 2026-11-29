@@ -46,6 +46,13 @@ export default function ExamGuideScreen() {
         ) : null}
         {exam === 'PD3' ? (
         <ListRow
+          title="My speaking topic"
+          detail="Your Delprøve 1 topic: a 2-minute monologue with timer, notes sheet, likely follow-up questions, words and reading."
+          onPress={() => router.push('/speaking' as never)}
+        />
+        ) : null}
+        {exam === 'PD3' ? (
+        <ListRow
           title="Oral exam topics"
           detail={`${TOPICS.length} real PD3 topics, ${Math.min(...allYears())}–${Math.max(...allYears())}, with model answers.`}
           onPress={() => router.push('/topics')}

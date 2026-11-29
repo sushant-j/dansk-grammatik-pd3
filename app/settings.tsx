@@ -23,6 +23,7 @@ import { ExamDatePicker } from '../src/ui/ExamDatePicker';
 import { Button, Card, Label, Txt, s } from '../src/ui/primitives';
 import { Screen } from '../src/ui/Screen';
 import { useTheme } from '../src/ui/theme';
+import { VoicePicker } from '../src/ui/vocab/VoicePicker';
 
 const EXAMS: Exam[] = ['PD2', 'PD3', 'FVU'];
 
@@ -295,6 +296,9 @@ export default function Settings() {
           );
         })}
       </View>
+
+      {/* ── Danish voice (per device) ───────────────────────────────── */}
+      <VoicePicker />
 
       {/* ── Answering ─────────────────────────────────────────────────── */}
       <View style={{ marginTop: t.space(2) }}>

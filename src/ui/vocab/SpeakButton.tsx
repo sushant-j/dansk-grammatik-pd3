@@ -3,6 +3,8 @@ import * as Speech from 'expo-speech';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, type GestureResponderEvent } from 'react-native';
 import { useTheme } from '../theme';
+import { ownsClip, stopClip, toggleClip, useClipFor, type ClipState } from './clips';
+import { loadVoices, speakDanish } from './danishVoice';
 
 /**
  * Speech on the web goes through the browser's speechSynthesis; some browsers
@@ -13,9 +15,12 @@ const canSpeak =
   Platform.OS !== 'web' || (typeof window !== 'undefined' && typeof window.speechSynthesis !== 'undefined');
 
 /**
- * Hear a Danish word or sentence read aloud. Pressing again while it speaks
- * stops it. Safe inside another Pressable (the flip card): the press does not
- * reach the parent.
+ * Hear a Danish word or sentence read aloud. Safe inside another Pressable
+ * (the flip card): the press does not reach the parent.
+ *
+ * With a recorded clip, the button is play / pause / resume. With the device
+ * voice (no clip), pressing again stops it: speech engines can't reliably
+ * pause.
  */
 export function SpeakButton({
   text,
@@ -28,23 +33,36 @@ export function SpeakButton({
   size?: 'sm' | 'md';
 }) {
   const t = useTheme();
-  const [speaking, setSpeaking] = useState(false);
-  // Read in cleanup, which must not see a stale `speaking`.
+  const clip = useClipFor(text);
+  const [state, setState] = useState<ClipState>('idle');
+  // This button's identity for the shared clip player.
+  const me = useRef({}).current;
+  // Device speech this button started (read in cleanup, which must not see stale state).
   const speakingRef = useRef(false);
 
-  const set = useCallback((on: boolean) => {
-    speakingRef.current = on;
-    setSpeaking(on);
+  // Load the device's voices early, so the first press can use the best one.
+  useEffect(() => {
+    void loadVoices();
   }, []);
 
   useEffect(
     () => () => {
-      // Only stop speech this button started: leaving one card must not cut
-      // off another's.
+      // Only stop what this button started: leaving one card must not cut off another's.
       if (speakingRef.current) void Speech.stop();
+      if (ownsClip(me)) stopClip();
     },
-    [],
+    [me],
   );
+
+  const speak = useCallback(() => {
+    speakingRef.current = true;
+    setState('playing');
+    const done = () => {
+      speakingRef.current = false;
+      setState('idle');
+    };
+    speakDanish(text, { onDone: done, onStopped: done, onError: done });
+  }, [text]);
 
   const onPress = useCallback(
     (e: GestureResponderEvent) => {
@@ -52,31 +70,31 @@ export function SpeakButton({
       e.stopPropagation?.();
       if (speakingRef.current) {
         void Speech.stop();
-        set(false);
         return;
       }
-      // Stop anything else first; speech otherwise queues behind it.
+      // Speech otherwise queues behind anything already speaking.
       void Speech.stop();
-      set(true);
-      Speech.speak(text, {
-        language: 'da-DK',
-        rate: 0.9,
-        onDone: () => set(false),
-        onStopped: () => set(false),
-        onError: () => set(false),
-      });
+      if (clip) {
+        toggleClip(me, clip, setState, speak);
+        return;
+      }
+      stopClip();
+      speak();
     },
-    [text, set],
+    [clip, me, speak],
   );
 
-  if (!canSpeak) return null;
+  if (!canSpeak && !clip) return null;
 
+  const active = state !== 'idle';
+  const icon = state === 'paused' ? 'play' : state === 'playing' ? (clip ? 'pause' : 'volume-high') : 'volume-medium-outline';
+  const action = state === 'paused' ? 'Resume' : state === 'playing' ? (clip ? 'Pause' : 'Stop') : 'Hear';
   const box = size === 'sm' ? 30 : 38;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Hear "${label ?? text}" in Danish`}
-      accessibilityState={{ busy: speaking }}
+      accessibilityLabel={`${action} "${label ?? text}" in Danish`}
+      accessibilityState={{ busy: state === 'playing' }}
       hitSlop={8}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -85,14 +103,10 @@ export function SpeakButton({
         borderRadius: box / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: speaking ? t.c.accentSoft : pressed ? t.c.surfaceSunken : 'transparent',
+        backgroundColor: active ? t.c.accentSoft : pressed ? t.c.surfaceSunken : 'transparent',
       })}
     >
-      <Ionicons
-        name={speaking ? 'volume-high' : 'volume-medium-outline'}
-        size={size === 'sm' ? 18 : 22}
-        color={speaking ? t.c.accent : t.c.textMuted}
-      />
+      <Ionicons name={icon} size={size === 'sm' ? 18 : 22} color={active ? t.c.accent : t.c.textMuted} />
     </Pressable>
   );
 }

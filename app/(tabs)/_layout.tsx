@@ -8,11 +8,12 @@ import { HeaderActions } from '../../src/ui/ThemeToggle';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 /**
- * The five places a learner goes:
+ * The six places a learner goes:
  *   Path     — every grammar rule in order, lesson by lesson (the landing tab)
  *   Today    — the one thing to do next, and how close the exam is
  *   Practise — every trainer, grouped by what it trains
  *   Exam     — what the exam looks like, past oral topics, writing tasks
+ *   Speak    — the learner's own oral topic: monologue, timer, follow-up Q&A
  *   Progress — mastery, streak, and the full grammar map
  */
 const TABS: { name: string; title: string; icon: IconName; iconActive: IconName }[] = [
@@ -20,6 +21,7 @@ const TABS: { name: string; title: string; icon: IconName; iconActive: IconName 
   { name: 'today', title: 'Today', icon: 'today-outline', iconActive: 'today' },
   { name: 'practise', title: 'Practise', icon: 'barbell-outline', iconActive: 'barbell' },
   { name: 'exam', title: 'Exam', icon: 'document-text-outline', iconActive: 'document-text' },
+  { name: 'speaking', title: 'Speak', icon: 'mic-outline', iconActive: 'mic' },
   { name: 'progress', title: 'Progress', icon: 'stats-chart-outline', iconActive: 'stats-chart' },
 ];
 

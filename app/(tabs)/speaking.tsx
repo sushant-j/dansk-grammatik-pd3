@@ -1,0 +1,440 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import React, { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
+import {
+  FOLLOW_UP_KINDS,
+  monologueSeconds,
+  monologueWords,
+  ordnetUrl,
+  type FollowUp,
+  type MonologueSection,
+  type SpeakingTopic,
+} from '../../src/content/speaking/topic';
+import { usePrivateSpeaking } from '../../src/speaking/store';
+import { Screen } from '../../src/ui/Screen';
+import { Segmented } from '../../src/ui/Segmented';
+import { Button, Card, Label, Txt, s } from '../../src/ui/primitives';
+import { useTheme } from '../../src/ui/theme';
+import { SpeakButton } from '../../src/ui/vocab/SpeakButton';
+import { isNatural, loadVoices, pickDanishVoice, useVoicePref } from '../../src/ui/vocab/danishVoice';
+
+type Pane = 'talk' | 'notes' | 'questions' | 'words' | 'read';
+
+const PANES: { key: Pane; label: string }[] = [
+  { key: 'talk', label: 'Talk' },
+  { key: 'notes', label: 'Notes' },
+  { key: 'questions', label: 'Q&A' },
+  { key: 'words', label: 'Words' },
+  { key: 'read', label: 'Read' },
+];
+
+/**
+ * Speaking practice: the learner's own PD3 Delprøve 1 topic, loaded from
+ * owner-only storage (src/speaking/store.ts). The monologue
+ * with a 2-minute timer, the one-sheet notes, likely follow-up questions with
+ * hidden model answers, a word bank and a reading pack for background.
+ */
+export default function SpeakingScreen() {
+  const t = useTheme();
+  const [pane, setPane] = useState<Pane>('talk');
+  const { topic, state, retry } = usePrivateSpeaking();
+
+  if (!topic) {
+    return (
+      <Screen contentContainerStyle={{ padding: t.space(4), gap: t.space(3) }}>
+        {state === 'loading' ? (
+          <ActivityIndicator color={t.c.textMuted} style={{ marginTop: t.space(8) }} />
+        ) : (
+          <Card tone={state === 'offline' ? 'warning' : 'sunken'}>
+            <Label>{state === 'offline' ? 'Couldn’t load your topic' : 'No speaking topic yet'}</Label>
+            <Txt variant="body" color={t.c.textMuted} style={{ marginTop: t.space(1.5), lineHeight: 22 }}>
+              {state === 'offline'
+                ? 'Check your connection and try again.'
+                : state === 'signedOut'
+                  ? 'Sign in to see your prepared Delprøve 1 topic.'
+                  : 'Your prepared Delprøve 1 topic (monologue, notes, follow-up questions and reading) appears here once it has been added to your account.'}
+            </Txt>
+            {state === 'offline' ? <Button label="Try again" tone="ghost" onPress={retry} style={{ marginTop: t.space(3) }} /> : null}
+          </Card>
+        )}
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen contentContainerStyle={{ padding: t.space(4), paddingBottom: t.space(12), gap: t.space(4) }}>
+      <View>
+        <Label color={t.c.accent}>PD3 mundtlig · Delprøve 1 · {topic.version}</Label>
+        <Txt variant="display" style={{ fontSize: 26, lineHeight: 32, marginTop: t.space(1) }}>
+          {topic.title}
+        </Txt>
+        <Txt variant="body" color={t.c.textMuted} style={{ marginTop: t.space(1.5), lineHeight: 22 }}>
+          About 2 minutes on your own, then about 2½ minutes of follow-up questions. You may bring one sheet of
+          notes.
+        </Txt>
+      </View>
+
+      <Segmented options={PANES} value={pane} onChange={setPane} compact />
+
+      {pane === 'talk' ? <TalkPane topic={topic} /> : null}
+      {pane === 'notes' ? <NotesPane topic={topic} /> : null}
+      {pane === 'questions' ? <QuestionsPane topic={topic} /> : null}
+      {pane === 'words' ? <WordsPane topic={topic} /> : null}
+      {pane === 'read' ? <ReadPane topic={topic} /> : null}
+    </Screen>
+  );
+}
+
+/* ── Talk: timer + the monologue ──────────────────────────────────── */
+
+function TalkPane({ topic }: { topic: SpeakingTopic }) {
+  const t = useTheme();
+  const full = topic.monologue.map((m) => m.da).join(' ');
+  return (
+    <View style={{ gap: t.space(3) }}>
+      <Timer />
+      <VoiceHint />
+      <View style={[s.rowBetween, { paddingHorizontal: t.space(1) }]}>
+        <Txt variant="label" color={t.c.textMuted}>
+          {monologueWords(topic)} words · planned {fmt(monologueSeconds(topic))}
+        </Txt>
+        <View style={[s.row, { gap: t.space(1.5) }]}>
+          <Txt variant="label" color={t.c.textMuted}>
+            Hear it all
+          </Txt>
+          <SpeakButton text={full} label="the whole monologue" size="sm" />
+        </View>
+      </View>
+      {topic.monologue.map((m) => (
+        <SectionCard key={m.heading} section={m} />
+      ))}
+    </View>
+  );
+}
+
+function SectionCard({ section }: { section: MonologueSection }) {
+  const t = useTheme();
+  const [en, setEn] = useState(false);
+  return (
+    <Card>
+      <View style={[s.rowBetween, { gap: t.space(2) }]}>
+        <Label color={t.c.accent}>{section.heading}</Label>
+        <View style={[s.row, { gap: t.space(2) }]}>
+          <Txt variant="label" color={t.c.textFaint}>
+            ≈ {section.seconds} s
+          </Txt>
+          <SpeakButton text={section.da} label={section.heading} size="sm" />
+        </View>
+      </View>
+      <Txt variant="body" style={{ marginTop: t.space(2), lineHeight: 24 }}>
+        {section.da}
+      </Txt>
+      <Pressable onPress={() => setEn((v) => !v)} accessibilityRole="button" style={{ marginTop: t.space(2) }}>
+        <Txt variant="label" color={t.c.accent}>
+          {en ? 'Hide English' : 'Show English'}
+        </Txt>
+      </Pressable>
+      {en ? (
+        <Txt variant="body" color={t.c.textMuted} style={{ marginTop: t.space(1.5), fontSize: 15, lineHeight: 21 }}>
+          {section.en}
+        </Txt>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Points to the voice setting when the device would read with a robotic voice. */
+function VoiceHint() {
+  const t = useTheme();
+  const router = useRouter();
+  const voiceId = useVoicePref((st) => st.voiceId);
+  const [natural, setNatural] = useState(true);
+  useEffect(() => {
+    let live = true;
+    void loadVoices().then((vs) => live && setNatural(isNatural(pickDanishVoice(vs, voiceId))));
+    return () => {
+      live = false;
+    };
+  }, [voiceId]);
+  if (natural) return null;
+  return (
+    <Pressable onPress={() => router.push('/settings' as never)} accessibilityRole="link">
+      <Txt variant="label" color={t.c.accent} style={{ paddingHorizontal: t.space(1), lineHeight: 19 }}>
+        Read-aloud sounds robotic? Choose a better Danish voice in Settings ›
+      </Txt>
+    </Pressable>
+  );
+}
+
+function fmt(sec: number) {
+  const m = Math.floor(sec / 60);
+  const r = Math.floor(sec % 60);
+  return `${m}:${String(r).padStart(2, '0')}`;
+}
+
+/** A stopwatch for rehearsing: green between 1:45 and 2:15, amber after. */
+function Timer() {
+  const t = useTheme();
+  const [elapsed, setElapsed] = useState(0);
+  const [running, setRunning] = useState(false);
+  const startedAt = useRef(0);
+
+  useEffect(() => {
+    if (!running) return;
+    startedAt.current = Date.now() - elapsed * 1000;
+    const id = setInterval(() => setElapsed((Date.now() - startedAt.current) / 1000), 250);
+    return () => clearInterval(id);
+    // Only (re)start the clock when running flips; `elapsed` is the resume point.
+  }, [running]);
+
+  const inWindow = elapsed >= 105 && elapsed <= 135;
+  const over = elapsed > 135;
+  const color = over ? t.c.warning : inWindow ? t.c.success : t.c.text;
+  const status = over
+    ? 'Over time: in the exam you would be stopped'
+    : inWindow
+      ? 'Right length: finish now'
+      : elapsed > 0
+        ? 'Aim for 1:45–2:15'
+        : 'Practise out loud from your notes, then time yourself';
+
+  return (
+    <Card tone="sunken">
+      <View style={[s.rowBetween, { gap: t.space(3) }]}>
+        <View style={{ flex: 1 }}>
+          <Txt variant="display" color={color} style={{ fontSize: 40, lineHeight: 46, fontVariant: ['tabular-nums'] }}>
+            {fmt(elapsed)}
+          </Txt>
+          <Txt variant="label" color={t.c.textMuted}>
+            {status}
+          </Txt>
+        </View>
+        <View style={{ gap: t.space(2), minWidth: 110 }}>
+          <Button label={running ? 'Stop' : elapsed > 0 ? 'Resume' : 'Start'} onPress={() => setRunning((r) => !r)} />
+          {elapsed > 0 && !running ? <Button label="Reset" tone="ghost" onPress={() => setElapsed(0)} /> : null}
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+/* ── Notes: the one sheet ─────────────────────────────────────────── */
+
+function NotesPane({ topic }: { topic: SpeakingTopic }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: t.space(3) }}>
+      <Txt variant="body" color={t.c.textMuted} style={{ lineHeight: 22 }}>
+        This is what your one sheet should look like: key words and connectors only. Reading full sentences aloud is
+        marked down, so practise speaking from this, not from the full text.
+      </Txt>
+      <Card>
+        {topic.monologue.map((m, i) => (
+          <View key={m.heading} style={i > 0 ? { marginTop: t.space(3) } : undefined}>
+            <Label color={t.c.accent}>{m.heading}</Label>
+            {m.notes.map((n) => (
+              <Txt key={n} variant="body" style={{ marginTop: t.space(1), lineHeight: 22 }}>
+                • {n}
+              </Txt>
+            ))}
+          </View>
+        ))}
+      </Card>
+    </View>
+  );
+}
+
+/* ── Q&A: follow-up questions ─────────────────────────────────────── */
+
+function QuestionsPane({ topic }: { topic: SpeakingTopic }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: t.space(4) }}>
+      <Txt variant="body" color={t.c.textMuted} style={{ lineHeight: 22 }}>
+        The examiner builds questions on what you said. Answer each one out loud first, then tap to compare with the
+        model answer. Always give a reason: “… fordi …”.
+      </Txt>
+      {FOLLOW_UP_KINDS.map((kind) => {
+        const k = topic.kinds[kind];
+        return (
+          <View key={kind} style={{ gap: t.space(2) }}>
+            <View style={{ paddingHorizontal: t.space(1) }}>
+              <Txt variant="heading">
+                {k.title} · <Txt variant="heading" color={t.c.accent}>{k.danish}</Txt>
+              </Txt>
+              <Txt variant="label" color={t.c.textMuted} style={{ marginTop: 2 }}>
+                {k.hint}
+              </Txt>
+            </View>
+            {topic.followUps
+              .filter((f) => f.kind === kind)
+              .map((f) => (
+                <QuestionCard key={f.q} item={f} />
+              ))}
+          </View>
+        );
+      })}
+      <Card tone="accent">
+        <Label color={t.c.accent}>If you get stuck</Label>
+        {topic.rescue.map((r) => (
+          <View key={r.da} style={{ marginTop: t.space(2) }}>
+            <Txt variant="body" style={{ fontWeight: '600' }}>
+              {r.da}
+            </Txt>
+            <Txt variant="label" color={t.c.textMuted}>
+              {r.en}
+            </Txt>
+          </View>
+        ))}
+      </Card>
+    </View>
+  );
+}
+
+function QuestionCard({ item }: { item: FollowUp }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <Card>
+      <View style={[s.row, { gap: t.space(2), alignItems: 'flex-start' }]}>
+        <Txt variant="body" style={{ flex: 1, fontWeight: '600', lineHeight: 22 }}>
+          {item.q}
+        </Txt>
+        <SpeakButton text={item.q} label="the question" size="sm" />
+      </View>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={[s.row, { gap: 4, marginTop: t.space(2) }]}
+      >
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={t.c.accent} />
+        <Txt variant="label" color={t.c.accent}>
+          {open ? 'Hide model answer' : 'Show model answer'}
+        </Txt>
+      </Pressable>
+      {open ? (
+        <View style={{ marginTop: t.space(2), gap: t.space(1.5) }}>
+          <View style={[s.row, { gap: t.space(2), alignItems: 'flex-start' }]}>
+            <Txt variant="body" style={{ flex: 1, lineHeight: 23 }}>
+              {item.a}
+            </Txt>
+            <SpeakButton text={item.a} label="the model answer" size="sm" />
+          </View>
+          <Txt variant="label" color={t.c.textMuted} style={{ lineHeight: 19 }}>
+            {item.en}
+          </Txt>
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+/* ── Words ────────────────────────────────────────────────────────── */
+
+function WordsPane({ topic }: { topic: SpeakingTopic }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: t.space(3) }}>
+      <Txt variant="body" color={t.c.textMuted} style={{ lineHeight: 22 }}>
+        “ordnet ↗” opens Den Danske Ordbog, where most words have a recording by a native speaker: the best way to
+        hear stød and vowel length.
+      </Txt>
+      {topic.words.map((g) => (
+        <Card key={g.title}>
+          <Label color={t.c.accent}>{g.title}</Label>
+          {g.items.map((w) => (
+            <View key={w.da} style={[s.row, { gap: t.space(2), marginTop: t.space(2) }]}>
+              <View style={{ width: 28 }}>
+                {w.gender ? (
+                  <Txt variant="label" color={w.gender === 'en' ? t.c.accent : t.c.success} style={{ fontWeight: '700' }}>
+                    {w.gender}
+                  </Txt>
+                ) : null}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Txt variant="body" style={{ fontWeight: '600' }}>
+                  {w.da}
+                </Txt>
+                <Txt variant="label" color={t.c.textMuted}>
+                  {w.en}
+                </Txt>
+              </View>
+              <Pressable
+                onPress={() => Linking.openURL(ordnetUrl(w))}
+                accessibilityRole="link"
+                accessibilityLabel={`Hear ${w.da} by a native speaker on ordnet.dk`}
+                hitSlop={6}
+              >
+                <Txt variant="label" color={t.c.accent} style={{ fontWeight: '600' }}>
+                  ordnet ↗
+                </Txt>
+              </Pressable>
+              <SpeakButton text={w.da} size="sm" />
+            </View>
+          ))}
+        </Card>
+      ))}
+    </View>
+  );
+}
+
+/* ── Read: sources for background ─────────────────────────────────── */
+
+function ReadPane({ topic }: { topic: SpeakingTopic }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: t.space(3) }}>
+      <Card tone="sunken">
+        <Label>Facts used in your monologue</Label>
+        {topic.factChecks.map((f) => (
+          <Pressable key={f.claim} onPress={() => Linking.openURL(f.url)} accessibilityRole="link" style={{ marginTop: t.space(1.5) }}>
+            <Txt variant="body" style={{ fontSize: 15, lineHeight: 21 }}>
+              {f.claim} <Txt variant="label" color={t.c.accent}>↗ {f.source}</Txt>
+            </Txt>
+          </Pressable>
+        ))}
+      </Card>
+      <Txt variant="body" color={t.c.textMuted} style={{ lineHeight: 22 }}>
+        Read these for background. The Danish summaries are written in easy Danish; the facts are as each source states
+        them. Sources marked “paywall” show only their introduction for free.
+      </Txt>
+      {topic.reading.map((r) => (
+        <Card key={r.url}>
+          <View style={[s.row, { gap: t.space(2), flexWrap: 'wrap' }]}>
+            <Label color={t.c.accent}>{r.outlet}</Label>
+            <Txt variant="label" color={t.c.textFaint}>
+              {r.date}
+            </Txt>
+            {r.paywall ? (
+              <View style={{ backgroundColor: t.c.warningSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+                <Txt variant="label" color={t.c.warning} style={{ fontSize: 12, fontWeight: '600' }}>
+                  paywall
+                </Txt>
+              </View>
+            ) : null}
+          </View>
+          <Pressable onPress={() => Linking.openURL(r.url)} accessibilityRole="link" style={{ marginTop: t.space(1) }}>
+            <Txt variant="heading" color={t.c.accent}>
+              {r.title} ↗
+            </Txt>
+          </Pressable>
+          <Txt variant="body" style={{ marginTop: t.space(1.5), lineHeight: 22 }}>
+            {r.summaryDa}
+          </Txt>
+          <Txt variant="label" color={t.c.textMuted} style={{ marginTop: t.space(1), lineHeight: 19 }}>
+            {r.summaryEn}
+          </Txt>
+          <View style={{ marginTop: t.space(2), gap: 2 }}>
+            {r.facts.map((f) => (
+              <Txt key={f} variant="label" color={t.c.text} style={{ lineHeight: 19 }}>
+                · {f}
+              </Txt>
+            ))}
+          </View>
+        </Card>
+      ))}
+    </View>
+  );
+}

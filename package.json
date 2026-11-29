@@ -47,7 +47,9 @@
     "test:e2e": "E2E=1 vitest run src/sync/supabase.e2e.test.ts",
     "exam:upload": "vitest run src/content/exams && node scripts/upload-exam-papers.mjs",
     "exam:difficulty": "node scripts/exam-difficulty.mjs",
-    "writing:upload": "vitest run src/content/writing && node scripts/upload-writing.mjs"
+    "writing:upload": "vitest run src/content/writing && node scripts/upload-writing.mjs",
+    "speaking:audio": "node scripts/speaking-audio.mjs",
+    "speaking:upload": "vitest run src/content/speaking && node scripts/upload-speaking.mjs"
   },
   "private": true
 }

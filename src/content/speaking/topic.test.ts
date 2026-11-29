@@ -1,0 +1,60 @@
+/**
+ * The speaking-topic validator, on a small inline fixture so it always runs.
+ * The real (private) topic is checked in private.test.ts when present.
+ */
+import { describe, expect, it } from 'vitest';
+import { spokenTexts, validateSpeakingTopic, type SpeakingTopic } from './topic';
+
+const sentence = 'Det her er en helt almindelig dansk sætning med ti ord i alt.'; // 13 words
+const fixture = (): SpeakingTopic => ({
+  id: 'fixture',
+  title: 'Et emne',
+  version: 'Draft 1',
+  monologue: Array.from({ length: 4 }, (_, i) => ({
+    heading: `Del ${i + 1}`,
+    seconds: 30,
+    da: Array(5).fill(sentence).join(' '),
+    en: 'English.',
+    notes: ['nøgleord – nøgleord'],
+  })),
+  kinds: {
+    clarify: { title: 'Clarify', danish: '…', hint: '…' },
+    elaborate: { title: 'Elaborate', danish: '…', hint: '…' },
+    explain: { title: 'Explain', danish: '…', hint: '…' },
+    position: { title: 'Position', danish: '…', hint: '…' },
+  },
+  followUps: (['clarify', 'elaborate', 'explain', 'position'] as const).map((kind) => ({ kind, q: `${kind}?`, a: 'Svar, fordi …', en: 'Answer.' })),
+  rescue: [],
+  words: [{ title: 'Ord', items: [{ da: 'kirke', gender: 'en', en: 'church' }] }],
+  reading: [{ title: 'Kilde', outlet: 'X', date: '2026', url: 'https://example.dk/a', paywall: false, summaryDa: '…', summaryEn: '…', facts: [] }],
+  factChecks: [{ claim: 'Fakta', source: 'X', url: 'https://example.dk/a' }],
+});
+
+describe('validateSpeakingTopic', () => {
+  it('accepts a well-formed topic', () => {
+    expect(validateSpeakingTopic(fixture())).toEqual([]);
+  });
+
+  it('flags a monologue that is too long, a missing question kind and an unsourced fact', () => {
+    const t = fixture();
+    t.monologue[0].da += ' ' + Array(10).fill(sentence).join(' ');
+    t.followUps = t.followUps.filter((f) => f.kind !== 'position');
+    t.factChecks.push({ claim: 'Ny', source: 'Y', url: 'https://example.dk/b' });
+    const p = validateSpeakingTopic(t).join('\n');
+    expect(p).toMatch(/words; aim for 240–300/);
+    expect(p).toMatch(/kind "position"/);
+    expect(p).toMatch(/missing from the reading pack/);
+  });
+
+  it('flags notes written as full sentences', () => {
+    const t = fixture();
+    t.monologue[1].notes = [sentence];
+    expect(validateSpeakingTopic(t).join('\n')).toMatch(/not key words/);
+  });
+
+  it('lists every text with a play button once', () => {
+    const texts = spokenTexts(fixture());
+    expect(new Set(texts).size).toBe(texts.length);
+    expect(texts).toContain('kirke');
+  });
+});
