@@ -43,6 +43,11 @@ function speakingTexts() {
       ...t.monologue.map((m) => m.da),
       ...t.followUps.flatMap((f) => [f.q, f.a]),
       ...t.words.flatMap((g) => g.items.map((w) => w.da)),
+      ...(t.examples ?? []).flatMap((e) => [
+        ...e.sections.map((s) => s.da),
+        ...e.followUps.flatMap((f) => [f.q, f.a, ...(f.followUp ? [f.followUp.q, f.followUp.a] : [])]),
+        ...e.words.map((w) => w.da),
+      ]),
     ]),
   ];
 }

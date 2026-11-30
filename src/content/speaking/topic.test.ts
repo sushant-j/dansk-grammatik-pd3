@@ -3,7 +3,7 @@
  * The real (private) topic is checked in private.test.ts when present.
  */
 import { describe, expect, it } from 'vitest';
-import { spokenTexts, validateSpeakingTopic, type SpeakingTopic } from './topic';
+import { exampleShares, spokenTexts, validateSpeakingTopic, type ExampleTalk, type SpeakingTopic } from './topic';
 
 const sentence = 'Det her er en helt almindelig dansk sætning med ti ord i alt.'; // 13 words
 const fixture = (): SpeakingTopic => ({
@@ -56,5 +56,39 @@ describe('validateSpeakingTopic', () => {
     const texts = spokenTexts(fixture());
     expect(new Set(texts).size).toBe(texts.length);
     expect(texts).toContain('kirke');
+  });
+
+  it('checks example talks without the 2-minute rule, and flags missing analysis', () => {
+    const ex: ExampleTalk = {
+      id: 'ex',
+      title: 'Eksempel',
+      grade: '4',
+      caveat: '…',
+      sections: [{ heading: 'Del', da: Array(40).fill(sentence).join(' '), en: 'English.', comment: '' }],
+      strengths: [],
+      improve: [],
+      factChecks: [],
+      forYou: [],
+      followUps: [{ q: 'Hvorfor?', a: 'Fordi …', en: 'Because …', followUp: { q: 'Og så?', a: '', en: '…' } }],
+      words: [],
+    };
+    const t = fixture();
+    t.examples = [ex];
+    const p = validateSpeakingTopic(t).join('\n');
+    expect(p).not.toMatch(/240–300/);
+    expect(p).toMatch(/needs Danish, English and a comment/);
+    expect(p).toMatch(/incomplete follow-up/);
+    expect(spokenTexts(t)).toContain('Og så?');
+  });
+
+  it('measures each example section’s share of the talk', () => {
+    const shares = exampleShares({
+      sections: [
+        { heading: 'a', da: 'en to tre', en: '', comment: '' },
+        { heading: 'b', da: 'fire', en: '', comment: '' },
+      ],
+    } as ExampleTalk);
+    expect(shares.map((x) => x.words)).toEqual([3, 1]);
+    expect(shares[0].share).toBeCloseTo(0.75);
   });
 });

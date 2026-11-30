@@ -59,6 +59,39 @@ export interface FactCheck {
   url: string;
 }
 
+/** A short titled note (a strength, a weakness, a fact check, a tip). */
+export interface Note {
+  title: string;
+  text: string;
+}
+
+/**
+ * Someone else's talk on the same topic, with an analysis in English: what
+ * the text does well, what it could do better, which facts hold up, and what
+ * the learner can borrow (structure, not sentences).
+ */
+export interface ExampleTalk {
+  id: string;
+  title: string;
+  /** The grade as reported, e.g. "4 (as reported)". */
+  grade: string;
+  /** What a script can and can't show about an oral grade. */
+  caveat: string;
+  sections: { heading: string; da: string; en: string; comment: string }[];
+  strengths: Note[];
+  improve: Note[];
+  factChecks: Note[];
+  forYou: Note[];
+  followUps: {
+    q: string;
+    a: string;
+    en: string;
+    followUp?: { q: string; a: string; en: string };
+    comment?: string;
+  }[];
+  words: TopicWord[];
+}
+
 export interface SpeakingTopic {
   id: string;
   title: string;
@@ -71,6 +104,8 @@ export interface SpeakingTopic {
   words: { title: string; items: TopicWord[] }[];
   reading: ReadingItem[];
   factChecks: FactCheck[];
+  /** Other talks on the same topic, analysed. Not held to this topic's 2-minute rules. */
+  examples?: ExampleTalk[];
 }
 
 /** Den Danske Ordbog entry, with recordings by native speakers for most words. */
@@ -94,8 +129,36 @@ export function spokenTexts(t: SpeakingTopic): string[] {
       ...t.monologue.map((m) => m.da),
       ...t.followUps.flatMap((f) => [f.q, f.a]),
       ...t.words.flatMap((g) => g.items.map((w) => w.da)),
+      ...(t.examples ?? []).flatMap((e) => [
+        ...e.sections.map((s) => s.da),
+        ...e.followUps.flatMap((f) => [f.q, f.a, ...(f.followUp ? [f.followUp.q, f.followUp.a] : [])]),
+        ...e.words.map((w) => w.da),
+      ]),
     ]),
   ];
+}
+
+/** Words in an example talk, per section, with each section's share of the whole. */
+export function exampleShares(e: ExampleTalk): { words: number; share: number }[] {
+  const counts = e.sections.map((s) => wordCount(s.da));
+  const total = counts.reduce((a, b) => a + b, 0) || 1;
+  return counts.map((words) => ({ words, share: words / total }));
+}
+
+/** Problems with an example talk: everything shown must be there, in Danish and English. */
+export function validateExample(e: ExampleTalk): string[] {
+  const p: string[] = [];
+  const where = e.id || e.title || 'example';
+  if (!e.id?.trim()) p.push('example: missing id');
+  if (!e.sections?.length) p.push(`${where}: no sections`);
+  for (const s of e.sections ?? []) if (!s.da?.trim() || !s.en?.trim() || !s.comment?.trim()) p.push(`${where} / ${s.heading}: needs Danish, English and a comment`);
+  for (const f of e.followUps ?? []) {
+    if (!f.q?.trim() || !f.a?.trim() || !f.en?.trim()) p.push(`${where}: incomplete question "${f.q}"`);
+    if (f.followUp && (!f.followUp.q?.trim() || !f.followUp.a?.trim() || !f.followUp.en?.trim())) p.push(`${where}: incomplete follow-up to "${f.q}"`);
+  }
+  for (const k of ['strengths', 'improve', 'factChecks', 'forYou'] as const)
+    for (const n of e[k] ?? []) if (!n.title?.trim() || !n.text?.trim()) p.push(`${where}: empty note in ${k}`);
+  return p;
 }
 
 /**
@@ -131,5 +194,11 @@ export function validateSpeakingTopic(t: SpeakingTopic): string[] {
   if (new Set(urls).size !== urls.length) p.push('a reading source is listed twice');
   for (const u of [...urls, ...t.factChecks.map((f) => f.url)]) if (!/^https:\/\//.test(u)) p.push(`not an https link: ${u}`);
   for (const f of t.factChecks) if (!urls.includes(f.url)) p.push(`fact "${f.claim}" cites a source missing from the reading pack`);
+  const ids = new Set<string>();
+  for (const e of t.examples ?? []) {
+    if (ids.has(e.id)) p.push(`duplicate example id "${e.id}"`);
+    ids.add(e.id);
+    p.push(...validateExample(e));
+  }
   return p;
 }

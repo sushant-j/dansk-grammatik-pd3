@@ -56,6 +56,9 @@ async function writeCache(userId: string, topic: StoredTopic | null) {
 async function fetchTopic(userId: string): Promise<StoredTopic | null> {
   if (!supabase) throw new Error('Accounts aren’t set up for this copy of the app.');
   const { data, error } = await supabase.from('speaking_items').select('content, updated_at').order('updated_at', { ascending: false }).limit(1);
+  // PGRST205: the table doesn't exist (migration 0005 not applied), so there is
+  // no topic to show; that is not a connection problem.
+  if (error?.code === 'PGRST205') return null;
   if (error) throw new Error(error.message);
   const topic = (data?.[0]?.content as StoredTopic | undefined) ?? null;
   await writeCache(userId, topic);

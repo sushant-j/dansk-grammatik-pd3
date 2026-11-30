@@ -4,10 +4,13 @@ import { useRouter } from 'expo-router';
 import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
 import {
   FOLLOW_UP_KINDS,
+  exampleShares,
   monologueSeconds,
   monologueWords,
   ordnetUrl,
+  type ExampleTalk,
   type FollowUp,
+  type Note,
   type MonologueSection,
   type SpeakingTopic,
 } from '../../src/content/speaking/topic';
@@ -19,7 +22,7 @@ import { useTheme } from '../../src/ui/theme';
 import { SpeakButton } from '../../src/ui/vocab/SpeakButton';
 import { isNatural, loadVoices, pickDanishVoice, useVoicePref } from '../../src/ui/vocab/danishVoice';
 
-type Pane = 'talk' | 'notes' | 'questions' | 'words' | 'read';
+type Pane = 'talk' | 'notes' | 'questions' | 'words' | 'read' | 'example';
 
 const PANES: { key: Pane; label: string }[] = [
   { key: 'talk', label: 'Talk' },
@@ -28,6 +31,8 @@ const PANES: { key: Pane; label: string }[] = [
   { key: 'words', label: 'Words' },
   { key: 'read', label: 'Read' },
 ];
+
+const EXAMPLE_PANE: { key: Pane; label: string } = { key: 'example', label: 'Example' };
 
 /**
  * Speaking practice: the learner's own PD3 Delprøve 1 topic, loaded from
@@ -75,13 +80,14 @@ export default function SpeakingScreen() {
         </Txt>
       </View>
 
-      <Segmented options={PANES} value={pane} onChange={setPane} compact />
+      <Segmented options={topic.examples?.length ? [...PANES, EXAMPLE_PANE] : PANES} value={pane} onChange={setPane} compact />
 
       {pane === 'talk' ? <TalkPane topic={topic} /> : null}
       {pane === 'notes' ? <NotesPane topic={topic} /> : null}
       {pane === 'questions' ? <QuestionsPane topic={topic} /> : null}
       {pane === 'words' ? <WordsPane topic={topic} /> : null}
       {pane === 'read' ? <ReadPane topic={topic} /> : null}
+      {pane === 'example' && topic.examples?.length ? <ExamplePane examples={topic.examples} /> : null}
     </Screen>
   );
 }
@@ -435,6 +441,205 @@ function ReadPane({ topic }: { topic: SpeakingTopic }) {
           </View>
         </Card>
       ))}
+    </View>
+  );
+}
+
+/* ── Example: someone else's talk on the same topic, analysed ─────── */
+
+function ExamplePane({ examples }: { examples: ExampleTalk[] }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: t.space(5) }}>
+      {examples.map((e) => (
+        <ExampleView key={e.id} example={e} />
+      ))}
+    </View>
+  );
+}
+
+function ExampleView({ example: e }: { example: ExampleTalk }) {
+  const t = useTheme();
+  const shares = exampleShares(e);
+  const total = shares.reduce((n, x) => n + x.words, 0);
+  return (
+    <View style={{ gap: t.space(3) }}>
+      <Card tone="accent">
+        <Label color={t.c.accent}>Graded {e.grade}</Label>
+        <Txt variant="title" style={{ marginTop: t.space(1) }}>
+          {e.title}
+        </Txt>
+        <Txt variant="label" color={t.c.textMuted} style={{ marginTop: t.space(1) }}>
+          {total} words · about {fmt((total / 135) * 60)} at exam pace
+        </Txt>
+        <Txt variant="body" color={t.c.textMuted} style={{ marginTop: t.space(2), fontSize: 15, lineHeight: 21 }}>
+          {e.caveat}
+        </Txt>
+      </Card>
+
+      <Txt variant="heading" style={{ paddingHorizontal: t.space(1), marginTop: t.space(2) }}>
+        The talk, section by section
+      </Txt>
+      {e.sections.map((sec, i) => (
+        <ExampleSection key={sec.heading} section={sec} words={shares[i].words} share={shares[i].share} />
+      ))}
+
+      <NoteGroup title="What works" notes={e.strengths} tone="success" />
+      <NoteGroup title="What could be better" notes={e.improve} tone="warning" />
+      <NoteGroup title="Fact check" notes={e.factChecks} tone="sunken" />
+      <NoteGroup title="Ideas for your own topic" notes={e.forYou} tone="accent" />
+
+      <Txt variant="heading" style={{ paddingHorizontal: t.space(1), marginTop: t.space(2) }}>
+        Prepared questions and follow-ups
+      </Txt>
+      <Txt variant="label" color={t.c.textMuted} style={{ paddingHorizontal: t.space(1), lineHeight: 19 }}>
+        Each answer follows opinion → reason → example. Answer aloud first, then compare.
+      </Txt>
+      {e.followUps.map((f) => (
+        <Card key={f.q}>
+          <QA q={f.q} a={f.a} en={f.en} />
+          {f.followUp ? (
+            <View style={{ marginTop: t.space(3), paddingLeft: t.space(3), borderLeftWidth: 2, borderLeftColor: t.c.border }}>
+              <Label>Follow-up</Label>
+              <QA q={f.followUp.q} a={f.followUp.a} en={f.followUp.en} />
+            </View>
+          ) : null}
+          {f.comment ? (
+            <Txt variant="label" color={t.c.accent} style={{ marginTop: t.space(2.5), lineHeight: 19 }}>
+              {f.comment}
+            </Txt>
+          ) : null}
+        </Card>
+      ))}
+
+      {e.words.length ? (
+        <Card>
+          <Label color={t.c.accent}>Useful words and phrases from this talk</Label>
+          {e.words.map((w) => (
+            <View key={w.da} style={[s.row, { gap: t.space(2), marginTop: t.space(2) }]}>
+              <View style={{ flex: 1 }}>
+                <Txt variant="body" style={{ fontWeight: '600' }}>
+                  {w.da}
+                </Txt>
+                <Txt variant="label" color={t.c.textMuted}>
+                  {w.en}
+                </Txt>
+              </View>
+              <Pressable onPress={() => Linking.openURL(ordnetUrl(w))} accessibilityRole="link" hitSlop={6}>
+                <Txt variant="label" color={t.c.accent} style={{ fontWeight: '600' }}>
+                  ordnet ↗
+                </Txt>
+              </Pressable>
+              <SpeakButton text={w.da} size="sm" />
+            </View>
+          ))}
+        </Card>
+      ) : null}
+    </View>
+  );
+}
+
+function ExampleSection({
+  section,
+  words,
+  share,
+}: {
+  section: ExampleTalk['sections'][number];
+  words: number;
+  share: number;
+}) {
+  const t = useTheme();
+  const [en, setEn] = useState(false);
+  return (
+    <Card>
+      <View style={[s.rowBetween, { gap: t.space(2) }]}>
+        <Label color={t.c.accent}>{section.heading}</Label>
+        <View style={[s.row, { gap: t.space(2) }]}>
+          <Txt variant="label" color={t.c.textFaint}>
+            {words} words · {Math.round(share * 100)}%
+          </Txt>
+          <SpeakButton text={section.da} label={section.heading} size="sm" />
+        </View>
+      </View>
+      <Txt variant="body" style={{ marginTop: t.space(2), lineHeight: 24 }}>
+        {section.da}
+      </Txt>
+      <Pressable onPress={() => setEn((v) => !v)} accessibilityRole="button" style={{ marginTop: t.space(2) }}>
+        <Txt variant="label" color={t.c.accent}>
+          {en ? 'Hide English' : 'Show English'}
+        </Txt>
+      </Pressable>
+      {en ? (
+        <Txt variant="body" color={t.c.textMuted} style={{ marginTop: t.space(1.5), fontSize: 15, lineHeight: 21 }}>
+          {section.en}
+        </Txt>
+      ) : null}
+      <View style={{ marginTop: t.space(3), backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.md, padding: t.space(3) }}>
+        <Label>Analysis</Label>
+        <Txt variant="body" style={{ marginTop: t.space(1), fontSize: 15, lineHeight: 21 }}>
+          {section.comment}
+        </Txt>
+      </View>
+    </Card>
+  );
+}
+
+function NoteGroup({ title, notes, tone }: { title: string; notes: Note[]; tone: 'success' | 'warning' | 'sunken' | 'accent' }) {
+  const t = useTheme();
+  if (!notes.length) return null;
+  return (
+    <Card tone={tone}>
+      <Label>{title}</Label>
+      {notes.map((n) => (
+        <View key={n.title} style={{ marginTop: t.space(2.5) }}>
+          <Txt variant="body" style={{ fontWeight: '600' }}>
+            {n.title}
+          </Txt>
+          <Txt variant="body" color={t.c.textMuted} style={{ fontSize: 15, lineHeight: 21, marginTop: 2 }}>
+            {n.text}
+          </Txt>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+/** A question and its hidden model answer (no card of its own). */
+function QA({ q, a, en }: { q: string; a: string; en: string }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <View style={[s.row, { gap: t.space(2), alignItems: 'flex-start', marginTop: t.space(1) }]}>
+        <Txt variant="body" style={{ flex: 1, fontWeight: '600', lineHeight: 22 }}>
+          {q}
+        </Txt>
+        <SpeakButton text={q} label="the question" size="sm" />
+      </View>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={[s.row, { gap: 4, marginTop: t.space(1.5) }]}
+      >
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={t.c.accent} />
+        <Txt variant="label" color={t.c.accent}>
+          {open ? 'Hide answer' : 'Show answer'}
+        </Txt>
+      </Pressable>
+      {open ? (
+        <View style={{ marginTop: t.space(1.5), gap: t.space(1) }}>
+          <View style={[s.row, { gap: t.space(2), alignItems: 'flex-start' }]}>
+            <Txt variant="body" style={{ flex: 1, lineHeight: 23 }}>
+              {a}
+            </Txt>
+            <SpeakButton text={a} label="the answer" size="sm" />
+          </View>
+          <Txt variant="label" color={t.c.textMuted} style={{ lineHeight: 19 }}>
+            {en}
+          </Txt>
+        </View>
+      ) : null}
     </View>
   );
 }
