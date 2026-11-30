@@ -489,7 +489,8 @@ The Speak tab shows a learner's own prepared topic:
 - a one-sheet notes version;
 - likely follow-up questions with model answers;
 - a word bank with ordnet.dk links;
-- a reading pack.
+- a reading pack;
+- optionally, analysed example talks (`examples`), with English translations, section-by-section comments and what transfers to your own talk, shown on an Example pane.
 
 A prepared monologue is personal, so neither the topic nor its audio ships with the app. Only the types and the validator do (`src/content/speaking/topic.ts`). Other accounts see an empty state.
 

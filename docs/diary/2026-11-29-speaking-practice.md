@@ -306,3 +306,87 @@ None.
 
 ### Future work
 None.
+
+## Step 8: Apply the migration, upload, and fix a misleading error
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Getting this on dansk-grammatik app: [screenshot: "Couldn't load your topic. Check your connection and try again."] / Done
+**Interpretation:** The live Speak tab showed the offline state. Find the cause, have migration 0005 applied, upload the topic, and check that owner-only access works end to end.
+**Inferred intent:** See the topic and hear its audio on the live site.
+
+### What I did
+- Queried Supabase with the secret key. Both the table and the bucket were missing:
+  - `{"code":"PGRST205","message":"Could not find the table 'public.speaking_items' in the schema cache"}`
+  - `bucket: Bucket not found`
+- Changed `/src/speaking/store.ts` so that PGRST205 means "no topic" rather than "offline".
+- After the user applied 0005 in the SQL editor, ran `npm run speaking:upload`: "Topic "my-topic" (Draft 4) saved. Audio: 81 uploaded".
+- Checked access with the publishable key and no session: 0 rows, an empty bucket listing, and `createSignedUrl` refused with "Object not found".
+- In the browser, signed in as the owner on the local app (same Supabase project):
+  - the topic loaded;
+  - a section's play button fetched `…supabase.co/storage/v1/object/sign/speaking-audio/<owner>/….mp3`;
+  - the button label went Pause → Resume → Pause, with a single request for the clip.
+
+### Why
+An un-applied migration looked like a network failure to the user, and the screen told them to check their connection.
+
+### What worked
+Owner-only reads behave as designed for both the table and the bucket.
+
+### What didn't work
+Before the fix, the live screen said "Couldn't load your topic. Check your connection and try again." even though the connection was fine.
+
+### What I learned
+PostgREST reports a missing table as PGRST205. That is a setup state, not a transient error.
+
+### What was tricky
+Nothing else.
+
+### What warrants review
+The live site itself was not checked in the browser, only the local app against the same backend.
+
+### Future work
+None.
+
+## Step 9: An analysed example talk
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** This is a version of mundtlig speaking copy from [redacted] exam, which [redacted] got a 4 for. Can you do an analysis on this and include it as an extra example, just the text and it's analysis with english explanations same as my own topics. Also, I am curious to see if there's anything about how the content is designed that can be used for my own topic? [pasted talk, redacted] / The example is on a different topic, was that not clear?
+**Interpretation:** Add the shared talk, with English translations and a section-by-section analysis, as owner-only content on a new Example pane. List what transfers to the learner's own talk as proposals, without editing it.
+**Inferred intent:** Learn from a graded example and improve the learner's own talk.
+
+### What I did
+- Added an optional `examples` field to the topic type. `ExampleTalk` holds sections with a comment each, four note lists (strengths, improve, fact checks, for you), follow-up chains and words.
+- Added `validateExample` and `exampleShares` to `/src/content/speaking/topic.ts`. An example is deliberately not held to the 240–300-word rule.
+- `spokenTexts()` now includes example texts, and `/scripts/speaking-audio.mjs` follows. 53 more clips were recorded, 134 in total.
+- Added a sixth "Example" pane to `/app/(tabs)/speaking.tsx`. It shows the word count and share of each section, Danish with a toggle for English, an analysis box, the note groups, questions with follow-ups, and words. The pane appears only when the topic has examples.
+- Stored the talk inside the private topic JSON, without the header line (name, school and date), and uploaded it.
+- Grepped the dev bundle and tracked files for the name, the school and two distinctive phrases: 0 hits. The "Roskilde" hits come from existing, committed exercise content.
+
+### Why
+Storing the example inside the one topic row avoids a second `speaking_items` row. `fetchTopic` reads only the newest row, so a second row could hide the topic.
+
+### What worked
+In the browser, the Example pane rendered the header card, sections, analysis boxes and percentages.
+
+### What didn't work
+I misread what the example was. The pasted text names the same topic as the learner's own, and I presented it as "the same topic, graded 4". The user then said the example is on a different topic. The open question, asked but not yet answered: whether this copy was written for the learner's exam in the format of a talk graded 4 on another topic, or whether a different text was meant. Until then, the pane's "Graded 4 (as reported)" label and the "same topic" notes may be wrong. They are data in the private JSON, so correcting them needs no code change.
+
+### What I learned
+An oral grade is mostly about delivery. The analysis keeps to what the text shows (weighting, length, number density, unverified figures) and does not claim to explain the grade.
+
+### What was tricky
+The header gave an exam date that is still in the future, yet the grade had already been reported. That should have prompted a question earlier.
+
+### What warrants review
+- The example's label and its "same topic" notes, once the user answers.
+- Six pills on a phone-width screen.
+
+### Future work
+- Relabel or replace the example depending on the user's answer.
+- Possibly merge the strongest parts into Draft 5 of the learner's talk.
