@@ -108,3 +108,40 @@ Keeping the day's A/B/C separate from each topic's original Emne letter.
 ### Future work
 - Mark the 7 Dec 2026 set as used once the learner reports it.
 - Record prep audio in progress (Christel), uploaded without a deploy.
+
+## Step 3: Record the prep pages
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Also make the prep audio sound better,do this parallely and then upload those. / Once you are done, /release this
+**Interpretation:** Replace the device voice on the prep pages with recorded neural audio, alongside the release, then upload it and ship the code change.
+**Inferred intent:** Hear natural Danish for the words and phrases being drilled before the exam.
+
+### What I did
+- `d2SpokenTexts` in `/src/content/speaking/delproeve2.ts` now includes each prep page's Danish note points, words and phrases.
+- `npm run speaking:audio` recorded 917 new clips in Christel's voice (33,625 characters) while the main release deployed. A Monitor watcher reported progress every 150 clips.
+- `npm run speaking:upload` uploaded them with word timings, so select-to-hear works on prep text too.
+- Committed the one change as `3d68916` and deployed it.
+
+### Why
+The app plays any text that has a recorded clip, so the audio went live with the upload. The code change only makes future recordings include prep pages.
+
+### What worked
+The recording finished with no throttling errors. The upload reported 917 uploaded and 765 already there.
+
+### What didn't work
+Nothing failed in this step.
+
+### What I learned
+Keeping the release commit separate from the audio change meant the release was verified on a stable tree while the recording ran.
+
+### What was tricky
+Nothing.
+
+### What warrants review
+Listen to a few prep words on the live site.
+
+### Future work
+Mark the 7 December 2026 day-set as used when the learner reports it.
