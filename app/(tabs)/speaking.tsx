@@ -14,7 +14,7 @@ import {
   type MonologueSection,
   type SpeakingTopic,
 } from '../../src/content/speaking/topic';
-import { useSpeakPrefs, type SpeakPart } from '../../src/speaking/d2Prefs';
+import { useSpeakPrefs, useSpeakPrefsReady, type SpeakPart } from '../../src/speaking/d2Prefs';
 import { usePrivateSpeaking } from '../../src/speaking/store';
 import { Screen } from '../../src/ui/Screen';
 import { Segmented } from '../../src/ui/Segmented';
@@ -52,7 +52,7 @@ const PARTS: { key: SpeakPart; label: string }[] = [
  */
 export default function SpeakingScreen() {
   const t = useTheme();
-  const hydrated = useSpeakPrefs((st) => st.hydrated);
+  const hydrated = useSpeakPrefsReady();
   const part = useSpeakPrefs((st) => st.part);
   const setPart = useSpeakPrefs((st) => st.setPart);
   if (!hydrated) {

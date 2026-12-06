@@ -4,6 +4,7 @@
  * date). Practice marks, not graded progress, so they are not synced.
  */
 
+import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { persistOptions } from '../profile/persistOptions';
@@ -40,3 +41,20 @@ export const useSpeakPrefs = create<SpeakPrefsState>()(
     })),
   ),
 );
+
+/**
+ * Whether the saved choices have loaded. Uses zustand's own hydration
+ * signal: the `hydrated` flag that persistOptions sets is a mutation that
+ * notifies no one, so a screen that rendered before storage finished loading
+ * (the production build is fast enough to) would wait forever.
+ */
+export function useSpeakPrefsReady(): boolean {
+  const [ready, setReady] = useState(() => useSpeakPrefs.persist.hasHydrated());
+  useEffect(() => {
+    if (ready) return;
+    const off = useSpeakPrefs.persist.onFinishHydration(() => setReady(true));
+    if (useSpeakPrefs.persist.hasHydrated()) setReady(true);
+    return off;
+  }, [ready]);
+  return ready;
+}
