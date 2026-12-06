@@ -14,6 +14,12 @@
  * a sentence only re-generates that sentence. The manifest audio.json next to
  * it maps each text to its file, and each file to its word timings:
  *   { voice, files: { text → file }, timings: { file → [[char start, char length, ms, ms], …] } }
+ *
+ * If content-private/speaking/delproeve2.json (the Delprøve 2 pack) exists,
+ * its texts (d2SpokenTexts) get clips too, in audio-d2/ with the manifest
+ * audio-d2.json ({ voices, fileVoices: { file → voice }, files, timings }):
+ * the examiner's lines (d2ExaminerTexts) in da-DK-JeppeNeural, model answers
+ * and phrases in the Delprøve 1 voice. Each set only cleans up its own folder.
  * All of it stays out of git and the bundle; `npm run speaking:upload` puts
  * it in owner-only Supabase storage.
  *
@@ -38,6 +44,12 @@ const dir = join(root, 'content-private/speaking');
 const topicPath = join(dir, 'my-topic.json');
 const outDir = join(dir, 'audio');
 const manifestPath = join(dir, 'audio.json');
+/** Delprøve 2: the pack, and its clips in a folder of their own, so neither set's cleanup touches the other's. */
+const d2PackPath = join(dir, 'delproeve2.json');
+const d2OutDir = join(dir, 'audio-d2');
+const d2ManifestPath = join(dir, 'audio-d2.json');
+/** The examiner's voice in Delprøve 2 (model answers keep the Delprøve 1 voice). */
+const EXAMINER_VOICE = 'da-DK-JeppeNeural';
 
 function loadEnv() {
   const p = join(root, '.env.local');
@@ -112,41 +124,24 @@ async function synthesize(text, voice, key, region) {
 
 const sha = (buf) => createHash('sha1').update(buf).digest('hex').slice(0, 8);
 
-async function main() {
-  loadEnv();
-  const key = process.env.AZURE_SPEECH_KEY;
-  const region = process.env.AZURE_SPEECH_REGION;
-  if (!key || !region) {
-    console.error('Set AZURE_SPEECH_KEY and AZURE_SPEECH_REGION in .env.local first.');
-    process.exit(1);
-  }
-  const vi = process.argv.indexOf('--voice');
-  const backfill = process.argv.includes('--timings');
-  const old = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : { voice: '', files: {} };
-  const oldTimings = old.timings ?? {};
-  const voice = vi > 0 ? process.argv[vi + 1] : old.voice || 'da-DK-ChristelNeural';
-
+/**
+ * Make the clips for one set of texts in `outDir`, reusing what is there and
+ * deleting clips of that folder the set no longer uses. `voiceOf(text)` picks
+ * the voice; a clip's name hashes voice + text. `save(files, timings)` writes
+ * the manifest. Returns counts for the report.
+ */
+async function syncClips({ texts, voiceOf, outDir, old, save, backfill, key, region }) {
   mkdirSync(outDir, { recursive: true });
-  const texts = speakingTexts();
+  const oldTimings = old.timings ?? {};
   const files = {};
   const timings = {};
   let made = 0;
   let timed = 0;
   let replaced = 0;
   let chars = 0;
-  /** Keep what is done if a run stops part-way: the clips are on disk, and their timings cost a synthesis each. */
-  const saveManifest = (partial) => {
-    const out = partial
-      ? {
-          voice,
-          files: { ...old.files, ...files },
-          timings: { ...oldTimings, ...timings },
-        }
-      : { voice, files, timings };
-    writeFileSync(manifestPath, JSON.stringify(out, null, 2) + '\n');
-  };
   try {
     for (const text of texts) {
+      const voice = voiceOf(text);
       const base = createHash('sha1').update(`${voice}|${text}`).digest('hex').slice(0, 16);
       // A clip re-recorded for its timings carries a content hash: keep using it.
       const prev = old.files?.[text];
@@ -175,7 +170,8 @@ async function main() {
       process.stdout.write('.');
     }
   } catch (e) {
-    saveManifest(true);
+    // Keep what is done if a run stops part-way: the clips are on disk, and their timings cost a synthesis each.
+    save({ ...old.files, ...files }, { ...oldTimings, ...timings });
     console.error(`\nStopped after ${made + timed + replaced} clips; progress saved, run again to continue.`);
     throw e;
   }
@@ -187,13 +183,74 @@ async function main() {
       removed++;
     }
   }
-  saveManifest(false);
+  save(files, timings);
   const untimed = texts.filter((t) => !timings[files[t]]).length;
+  return { count: texts.length, made, timed, replaced, chars, removed, untimed };
+}
+
+const report = (what, r) =>
   console.log(
-    `\n${voice}: ${texts.length} clips (${made} new, ${timed} given timings, ${replaced} re-recorded with timings, ` +
-      `${chars} characters sent; ${removed} stale removed).` +
-      (untimed ? `\n${untimed} clips have no word timings: run npm run speaking:audio -- --timings` : ''),
+    `\n${what}: ${r.count} clips (${r.made} new, ${r.timed} given timings, ${r.replaced} re-recorded with timings, ` +
+      `${r.chars} characters sent; ${r.removed} stale removed).` +
+      (r.untimed ? `\n${r.untimed} clips have no word timings: run npm run speaking:audio -- --timings` : ''),
   );
+
+async function main() {
+  loadEnv();
+  const key = process.env.AZURE_SPEECH_KEY;
+  const region = process.env.AZURE_SPEECH_REGION;
+  if (!key || !region) {
+    console.error('Set AZURE_SPEECH_KEY and AZURE_SPEECH_REGION in .env.local first.');
+    process.exit(1);
+  }
+  const vi = process.argv.indexOf('--voice');
+  const backfill = process.argv.includes('--timings');
+  const old = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : { voice: '', files: {} };
+  const voice = vi > 0 ? process.argv[vi + 1] : old.voice || 'da-DK-ChristelNeural';
+
+  // ── Delprøve 1: the learner's own topic ──
+  if (existsSync(topicPath)) {
+    const r = await syncClips({
+      texts: speakingTexts(),
+      voiceOf: () => voice,
+      outDir,
+      old,
+      save: (files, timings) => writeFileSync(manifestPath, JSON.stringify({ voice, files, timings }, null, 2) + '\n'),
+      backfill,
+      key,
+      region,
+    });
+    report(`Delprøve 1, ${voice}`, r);
+  }
+
+  // ── Delprøve 2: the practice pack. Examiner lines in a second voice; own folder and manifest ──
+  if (existsSync(d2PackPath)) {
+    const { d2SpokenTexts, d2ExaminerTexts } = await import('../src/content/speaking/delproeve2.ts');
+    const pack = JSON.parse(readFileSync(d2PackPath, 'utf8'));
+    const examiner = d2ExaminerTexts(pack);
+    const voices = { examiner: EXAMINER_VOICE, answer: voice };
+    const oldD2 = existsSync(d2ManifestPath) ? JSON.parse(readFileSync(d2ManifestPath, 'utf8')) : { files: {} };
+    const voiceOf = (text) => (examiner.has(text) ? voices.examiner : voices.answer);
+    const r = await syncClips({
+      texts: d2SpokenTexts(pack),
+      voiceOf,
+      outDir: d2OutDir,
+      old: oldD2,
+      save: (files, timings) =>
+        writeFileSync(
+          d2ManifestPath,
+          JSON.stringify(
+            { voices, fileVoices: Object.fromEntries(Object.entries(files).map(([text, f]) => [f, voiceOf(text)])), files, timings },
+            null,
+            2,
+          ) + '\n',
+        ),
+      backfill,
+      key,
+      region,
+    });
+    report(`Delprøve 2, examiner ${voices.examiner}, answers ${voices.answer}`, r);
+  }
 }
 
 main().catch((e) => {

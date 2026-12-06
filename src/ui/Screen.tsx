@@ -21,11 +21,13 @@ export function Screen({
   style,
   contentContainerStyle,
   maxWidth = MAX_WIDTH,
+  ref,
   ...rest
-}: ScrollViewProps & { maxWidth?: number }) {
+}: ScrollViewProps & { maxWidth?: number; ref?: React.Ref<ScrollView> }) {
   const t = useTheme();
   return (
     <ScrollView
+      ref={ref}
       // Answers are typed: a tap on Check with the keyboard up must press it,
       // not just dismiss the keyboard, and a focused box must scroll clear of it.
       keyboardShouldPersistTaps="handled"

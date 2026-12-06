@@ -14,13 +14,15 @@ import {
   type MonologueSection,
   type SpeakingTopic,
 } from '../../src/content/speaking/topic';
-import { CRITERIA_GROUPS, CRITERIA_SOURCES, type Criterion } from '../../src/content/speaking/criteria';
-import { useListening } from '../../src/speaking/listening';
+import { useSpeakPrefs, type SpeakPart } from '../../src/speaking/d2Prefs';
 import { usePrivateSpeaking } from '../../src/speaking/store';
 import { Screen } from '../../src/ui/Screen';
 import { Segmented } from '../../src/ui/Segmented';
 import { Button, Card, Label, Txt, s } from '../../src/ui/primitives';
 import { useTheme } from '../../src/ui/theme';
+import { SpeakingD2 } from '../../src/ui/speaking/d2/SpeakingD2';
+import { HeardQuestion, ListenToggle } from '../../src/ui/speaking/Listening';
+import { ScoringPane } from '../../src/ui/speaking/ScoringPane';
 import { SELECTION_PLAYS, SayBlock, SelectionPlayer } from '../../src/ui/speaking/SelectionPlayer';
 import { SpeakButton } from '../../src/ui/vocab/SpeakButton';
 import { isNatural, loadVoices, pickDanishVoice, useVoicePref } from '../../src/ui/vocab/danishVoice';
@@ -38,13 +40,39 @@ const PANES: { key: Pane; label: string }[] = [
 
 const EXAMPLE_PANE: { key: Pane; label: string } = { key: 'example', label: 'Example' };
 
+const PARTS: { key: SpeakPart; label: string }[] = [
+  { key: 'd1', label: 'Delprøve 1' },
+  { key: 'd2', label: 'Delprøve 2' },
+];
+
 /**
- * Speaking practice: the learner's own PD3 Delprøve 1 topic, loaded from
+ * The Speak tab: PD3 oral Delprøve 1 (the learner's own prepared topic) or
+ * Delprøve 2 (unprepared questions on two pictures, src/ui/speaking/d2/).
+ * The last part opened is remembered on this device.
+ */
+export default function SpeakingScreen() {
+  const t = useTheme();
+  const hydrated = useSpeakPrefs((st) => st.hydrated);
+  const part = useSpeakPrefs((st) => st.part);
+  const setPart = useSpeakPrefs((st) => st.setPart);
+  if (!hydrated) {
+    return (
+      <Screen contentContainerStyle={{ padding: t.space(4) }}>
+        <ActivityIndicator color={t.c.textMuted} style={{ marginTop: t.space(8) }} />
+      </Screen>
+    );
+  }
+  const switcher = <Segmented options={PARTS} value={part} onChange={setPart} />;
+  return part === 'd2' ? <SpeakingD2 switcher={switcher} /> : <SpeakingD1 switcher={switcher} />;
+}
+
+/**
+ * Delprøve 1: the learner's own PD3 topic, loaded from
  * owner-only storage (src/speaking/store.ts). The monologue
  * with a 2-minute timer, the one-sheet notes, likely follow-up questions with
  * hidden model answers, a word bank and a reading pack for background.
  */
-export default function SpeakingScreen() {
+function SpeakingD1({ switcher }: { switcher: React.ReactNode }) {
   const t = useTheme();
   const [pane, setPane] = useState<Pane>('talk');
   const { topic, state, retry } = usePrivateSpeaking();
@@ -52,6 +80,7 @@ export default function SpeakingScreen() {
   if (!topic) {
     return (
       <Screen contentContainerStyle={{ padding: t.space(4), gap: t.space(3) }}>
+        {switcher}
         {state === 'loading' ? (
           <ActivityIndicator color={t.c.textMuted} style={{ marginTop: t.space(8) }} />
         ) : (
@@ -73,6 +102,7 @@ export default function SpeakingScreen() {
 
   return (
     <Screen contentContainerStyle={{ padding: t.space(4), paddingBottom: t.space(12), gap: t.space(4) }}>
+      {switcher}
       <View>
         <Label color={t.c.accent}>PD3 mundtlig · Delprøve 1 · {topic.version}</Label>
         <Txt variant="display" style={{ fontSize: 26, lineHeight: 32, marginTop: t.space(1) }}>
@@ -381,84 +411,6 @@ function QuestionCard({ item }: { item: FollowUp }) {
   );
 }
 
-/* ── Listening first: hear the question before reading it ─────────── */
-
-/** On/off for listening practice: question text hidden until revealed. */
-function ListenToggle() {
-  const t = useTheme();
-  const on = useListening((st) => st.listenFirst);
-  const set = useListening((st) => st.setListenFirst);
-  return (
-    <Pressable
-      onPress={() => set(!on)}
-      accessibilityRole="switch"
-      aria-checked={on}
-      style={[
-        s.row,
-        {
-          gap: t.space(2.5),
-          padding: t.space(3),
-          borderRadius: t.radius.md,
-          borderWidth: 1.5,
-          borderColor: on ? t.c.accent : t.c.border,
-          backgroundColor: on ? t.c.accentSoft : t.c.surface,
-        },
-      ]}
-    >
-      <Ionicons name={on ? 'ear' : 'ear-outline'} size={22} color={on ? t.c.accent : t.c.textMuted} />
-      <View style={{ flex: 1 }}>
-        <Txt variant="body" style={{ fontWeight: '600' }} color={on ? t.c.accent : t.c.text}>
-          Listening practice {on ? 'on' : 'off'}
-        </Txt>
-        <Txt variant="label" color={t.c.textMuted} style={{ lineHeight: 19 }}>
-          {on
-            ? 'Questions are hidden: press play, understand it by ear, answer, then reveal the text to check.'
-            : 'Questions are shown as text. Tap to hide them and practise by ear.'}
-        </Txt>
-      </View>
-    </Pressable>
-  );
-}
-
-/** A question: as text, or, in listening practice, only as audio until revealed. */
-function HeardQuestion({ q }: { q: string }) {
-  const t = useTheme();
-  const listenFirst = useListening((st) => st.listenFirst);
-  const [revealed, setRevealed] = useState(false);
-  const hidden = listenFirst && !revealed;
-  return (
-    <View>
-      <View style={[s.row, { gap: t.space(2), alignItems: hidden ? 'center' : 'flex-start' }]}>
-        {hidden ? (
-          <Txt variant="body" color={t.c.textMuted} style={{ flex: 1, fontStyle: 'italic', lineHeight: 22 }}>
-            Listen to the question…
-          </Txt>
-        ) : (
-          <SayBlock text={q} style={{ flex: 1 }}>
-            <Txt variant="body" style={{ fontWeight: '600', lineHeight: 22 }}>
-              {q}
-            </Txt>
-          </SayBlock>
-        )}
-        <SpeakButton text={q} label="the question" size={hidden ? 'md' : 'sm'} />
-      </View>
-      {listenFirst ? (
-        <Pressable
-          onPress={() => setRevealed((v) => !v)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: revealed }}
-          style={[s.row, { gap: 4, marginTop: t.space(1.5) }]}
-        >
-          <Ionicons name={revealed ? 'eye-off-outline' : 'eye-outline'} size={16} color={t.c.accent} />
-          <Txt variant="label" color={t.c.accent}>
-            {revealed ? 'Hide text' : 'Reveal text'}
-          </Txt>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
 /* ── Words ────────────────────────────────────────────────────────── */
 
 function WordsPane({ topic }: { topic: SpeakingTopic }) {
@@ -563,74 +515,6 @@ function ReadPane({ topic }: { topic: SpeakingTopic }) {
           </View>
         </Card>
       ))}
-    </View>
-  );
-}
-
-/* ── Scoring: the official criteria, quoted, with English ────────── */
-
-function ScoringPane() {
-  const t = useTheme();
-  return (
-    <View style={{ gap: t.space(3) }}>
-      <Txt variant="body" color={t.c.textMuted} style={{ lineHeight: 22 }}>
-        How the examiner and censor grade Delprøve 1, quoted from SIRI’s public pages and guides. Each quote has an
-        English translation and what it means for your talk. The oral grade counts double in your final average.
-      </Txt>
-      {CRITERIA_GROUPS.map((g) => (
-        <Card key={g.title}>
-          <Label color={t.c.accent}>{g.titleEn}</Label>
-          <Txt variant="title" style={{ marginTop: t.space(0.5) }}>
-            {g.title}
-          </Txt>
-          <Txt variant="label" color={t.c.textMuted} style={{ marginTop: t.space(1), lineHeight: 19 }}>
-            {g.intro}
-          </Txt>
-          {g.items.map((c) => (
-            <CriterionRow key={c.da} item={c} />
-          ))}
-        </Card>
-      ))}
-      <Card tone="sunken">
-        <Label>Sources</Label>
-        {CRITERIA_SOURCES.map((x) => (
-          <Pressable key={x.key} onPress={() => Linking.openURL(x.url)} accessibilityRole="link" style={{ marginTop: t.space(1.5) }}>
-            <Txt variant="body" color={t.c.accent} style={{ fontSize: 15, lineHeight: 21 }}>
-              {x.title} ↗
-            </Txt>
-            <Txt variant="label" color={t.c.textMuted}>
-              {x.publisher} · {x.date}
-            </Txt>
-          </Pressable>
-        ))}
-        <Txt variant="label" color={t.c.textMuted} style={{ marginTop: t.space(2), lineHeight: 19 }}>
-          SIRI’s full grading guide (bedømmelsesvejledningen) is on its assessor-training site, which needs a teacher
-          login, so it isn’t quoted here.
-        </Txt>
-      </Card>
-    </View>
-  );
-}
-
-function CriterionRow({ item: c }: { item: Criterion }) {
-  const t = useTheme();
-  return (
-    <View style={{ marginTop: t.space(3), paddingTop: t.space(3), borderTopWidth: 1, borderTopColor: t.c.border, gap: t.space(1) }}>
-      <View style={[s.row, { gap: t.space(2), alignItems: 'flex-start' }]}>
-        <Txt variant="body" style={{ flex: 1, fontWeight: '600', lineHeight: 22 }}>
-          “{c.da}”
-        </Txt>
-        <SpeakButton text={c.da} label="the criterion" size="sm" />
-      </View>
-      <Txt variant="body" color={t.c.textMuted} style={{ fontSize: 15, lineHeight: 21 }}>
-        {c.en}
-      </Txt>
-      <View style={{ marginTop: t.space(1), backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.md, padding: t.space(2.5) }}>
-        <Label>In practice</Label>
-        <Txt variant="body" style={{ marginTop: 2, fontSize: 15, lineHeight: 21 }}>
-          {c.tip}
-        </Txt>
-      </View>
     </View>
   );
 }

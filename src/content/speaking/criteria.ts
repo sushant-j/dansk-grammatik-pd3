@@ -1,5 +1,5 @@
 /**
- * How PD3 oral Delprøve 1 is assessed, quoted from SIRI's public pages and
+ * How PD3 oral Delprøve 1 and 2 are assessed, quoted from SIRI's public pages and
  * guides, with an English explanation and what it means in practice.
  *
  * These are official, public texts, so they live in the repo (unlike the
@@ -25,6 +25,8 @@ export interface Criterion {
 }
 
 export interface CriteriaGroup {
+  /** Which part of the oral exam it is about: Delprøve 1, 2 or both (default 1). */
+  part?: 1 | 2 | 'both';
   title: string;
   titleEn: string;
   intro: string;
@@ -119,6 +121,33 @@ export const CRITERIA_GROUPS: CriteriaGroup[] = [
     ],
   },
   {
+    part: 2,
+    title: 'Spørgsmål til emnet',
+    titleEn: 'Questions on the topic (Delprøve 2)',
+    intro: 'About 4½ minutes with no preparation: two pictures, then two obligatory questions and their follow-ups.',
+    items: [
+      {
+        da: 'om du kan forstå eksaminators spørgsmål.',
+        en: 'Whether you can understand the examiner’s questions.',
+        tip: 'Nothing is written down in Delprøve 2: you hear every question once. Practise by ear, and if you miss one, ask: “Undskyld, vil du sige det igen?”',
+        source: 'borger',
+      },
+      {
+        da: 'om du kan svare klart, forståeligt og relevant på eksaminators spørgsmål, eller om du har brug for hjælp fra eksaminator for at svare på spørgsmålene.',
+        en: 'Whether you can answer the examiner’s questions clearly, understandably and to the point, or whether you need the examiner’s help to answer them.',
+        tip: 'Start with a direct answer to what was asked (“Jeg tror, det er, fordi …”), then give a reason and an example. Long silences that make the examiner rephrase count against you.',
+        source: 'borger',
+      },
+      {
+        da: 'om du kan uddybe dine svar, særligt spørgsmål om mere overordnede aspekter af emnet.',
+        en: 'Whether you can expand on your answers, especially to questions about broader aspects of the topic.',
+        tip: 'The second question (“Hvilke fordele og ulemper …?”) is the broad one: name at least one advantage and one disadvantage, for society as well as for the individual, and end with your own view.',
+        source: 'borger',
+      },
+    ],
+  },
+  {
+    part: 'both',
     title: 'Dit sprog',
     titleEn: 'Your language',
     intro: 'Judged across the whole oral exam.',
@@ -176,11 +205,17 @@ export const CRITERIA_GROUPS: CriteriaGroup[] = [
   },
 ];
 
+/** The groups that apply to one part of the oral exam. */
+export function criteriaFor(part: 1 | 2, groups = CRITERIA_GROUPS): CriteriaGroup[] {
+  return groups.filter((g) => (g.part ?? 1) === part || g.part === 'both');
+}
+
 /** Problems with the criteria data (empty when fine): kept honest by a test. */
 export function validateCriteria(groups = CRITERIA_GROUPS, sources = CRITERIA_SOURCES): string[] {
   const p: string[] = [];
   const keys = new Set(sources.map((x) => x.key));
   for (const x of sources) if (!/^https:\/\//.test(x.url)) p.push(`not an https link: ${x.url}`);
+  for (const part of [1, 2] as const) if (!criteriaFor(part, groups).some((g) => g.part !== 'both')) p.push(`no criteria for Delprøve ${part}`);
   for (const g of groups) {
     if (!g.items.length) p.push(`${g.title}: no items`);
     for (const c of g.items) {

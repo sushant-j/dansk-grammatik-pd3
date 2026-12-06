@@ -13,6 +13,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 import { useSession } from '../auth/session';
 import { supabase } from '../auth/supabase';
+import { D2_PACK_ID } from '../content/speaking/delproeve2';
 import type { SpeakingTopic } from '../content/speaking/topic';
 import type { WordTiming } from './wordTimings';
 import { useClips } from '../ui/vocab/clips';
@@ -64,7 +65,11 @@ async function writeCache(userId: string, topic: StoredTopic | null) {
 
 async function fetchTopic(userId: string): Promise<StoredTopic | null> {
   if (!supabase) throw new Error('Accounts aren’t set up for this copy of the app.');
-  const { data, error } = await supabase.from('speaking_items').select('content, updated_at').order('updated_at', { ascending: false }).limit(1);
+  const { data, error } = await supabase.from('speaking_items')
+    .select('content, updated_at')
+    // The Delprøve 2 pack is a row of its own (src/speaking/d2Store.ts), never the learner's topic.
+    .neq('id', D2_PACK_ID)
+    .order('updated_at', { ascending: false }).limit(1);
   // PGRST205: the table doesn't exist (migration 0005 not applied), so there is
   // no topic to show; that is not a connection problem.
   if (error?.code === 'PGRST205') return null;
@@ -93,7 +98,7 @@ async function signAudio(userId: string, topic: StoredTopic) {
     const u = byPath.get(audio[t]);
     if (u) urls[t] = u;
   }
-  useClips.getState().setUrls(urls);
+  useClips.getState().setUrls('d1', urls);
   // Renew a little before they run out.
   signed = { userId, version, until: Date.now() + (SIGNED_FOR_SECONDS - 600) * 1000 };
 }
@@ -113,7 +118,7 @@ export function usePrivateSpeaking(): { topic: StoredTopic | null; state: Speaki
     }
     if (!signedIn || !userId) {
       setTopic(null);
-      useClips.getState().setUrls({});
+      useClips.getState().setUrls('d1', {});
       signed = null;
       setState('signedOut');
       return;
@@ -123,7 +128,7 @@ export function usePrivateSpeaking(): { topic: StoredTopic | null; state: Speaki
       // Never show another account's topic while this one's loads.
       if (memory?.userId !== userId) {
         setTopic(null);
-        useClips.getState().setUrls({});
+        useClips.getState().setUrls('d1', {});
         signed = null;
       }
       const cached = await readCache(userId);

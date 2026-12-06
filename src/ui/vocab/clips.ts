@@ -14,15 +14,25 @@ import { create } from 'zustand';
 
 const canPlay = Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.Audio !== 'undefined';
 
+/** Who registered a set of clips: the Delprøve 1 topic or the Delprøve 2 pack (src/speaking/). */
+export type ClipSource = 'd1' | 'd2';
+
 interface ClipsState {
-  /** Spoken text → playable URL. */
+  /** Spoken text → playable URL, from every source together. */
   urls: Record<string, string>;
-  setUrls: (urls: Record<string, string>) => void;
+  bySource: Partial<Record<ClipSource, Record<string, string>>>;
+  /** Replace one source's clips, keeping the other's. */
+  setUrls: (source: ClipSource, urls: Record<string, string>) => void;
 }
 
 export const useClips = create<ClipsState>()((set) => ({
   urls: {},
-  setUrls: (urls) => set({ urls }),
+  bySource: {},
+  setUrls: (source, urls) =>
+    set((st) => {
+      const bySource = { ...st.bySource, [source]: urls };
+      return { bySource, urls: Object.assign({}, ...Object.values(bySource)) as Record<string, string> };
+    }),
 }));
 
 /** The clip URL for this exact text, if there is one (re-renders when clips arrive). */
@@ -54,7 +64,14 @@ export function ownsClip(owner: object): boolean {
  * change; `fallback` runs if the clip cannot play at all (e.g. an expired
  * link), so the button can read the text with the device voice instead.
  */
-export function toggleClip(owner: object, url: string, report: (s: ClipState) => void, fallback: () => void) {
+export function toggleClip(
+  owner: object,
+  url: string,
+  report: (s: ClipState) => void,
+  fallback: () => void,
+  /** Runs only when the clip plays to its end (not when it is stopped), e.g. to play the next one. */
+  onEnded?: () => void,
+) {
   if (current?.owner === owner) {
     const { audio } = current;
     if (audio.paused) {
@@ -72,6 +89,7 @@ export function toggleClip(owner: object, url: string, report: (s: ClipState) =>
   audio.onended = () => {
     if (current === mine) current = null;
     report('idle');
+    onEnded?.();
   };
   const failed = () => {
     if (current !== mine) return;
