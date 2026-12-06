@@ -390,3 +390,95 @@ The header gave an exam date that is still in the future, yet the grade had alre
 ### Future work
 - Relabel or replace the example depending on the user's answer.
 - Possibly merge the strongest parts into Draft 5 of the learner's talk.
+
+## Step 10: Official scoring criteria, and a tighter talk
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Is it possible to remove the personal angle from the topic and keep it very focussed on the main and sub topics? Would this be good or not based on the historical data? / Yes. replace the para 4 with the [redacted] angle, and let's replace it with the diakoni point. Keep rest the same. Also, give a section in there to talk about the scoring criteria from the official sources, along with english explanations. / Actually, let's keep the content (minus the [redacted] part), but ensure it follows the best practices from the scoring criteria. Feel free to change it around and show me a draft first, along with your analysis on it based on the scoring criteria. Keep the audio generation as the second part, let's only do it once I approve the draft. / The start of each paragraph feels a little too structured and almost forced. Is there a way to keep it more flowing/natural sounding? [...] / Let's go ahead and update the content. You can also start on the audio part. Parallel agents whereever possible.
+**Interpretation:** Find the official assessment criteria, show them on the Speak tab in Danish with English, and revise the learner's private talk to follow them. Show each draft before recording audio.
+**Inferred intent:** Prepare a talk that fits how PD3 is actually graded, rather than relying on guesswork.
+
+### What I did
+- Read SIRI's public pages and guides:
+  - "Om Prøve i Dansk 3 – indhold og bedømmelse", which lists what the examiner and censor look at;
+  - "Vejledning om valg af emner" (January 2025);
+  - the May–June 2024 examiner booklet.
+- Added `/src/content/speaking/criteria.ts`. It quotes the criteria in four groups (the talk, the questions, language, and rules for the talk), each with an English translation and an "In practice" tip, and it lists its sources. `validateCriteria` checks it, and `/src/content/speaking/criteria.test.ts` keeps it complete and sourced.
+- Added a public "Scoring" pane to `/app/(tabs)/speaking.tsx`.
+- Revised the private talk three times (Drafts 5, 6 and 6b), all data-only changes uploaded with `npm run speaking:upload`:
+  - a diakoni point replaced the comparison section;
+  - the talk now has three points instead of four;
+  - the introduction names the points;
+  - each paragraph opens with a content-led sentence instead of "Først / Dernæst";
+  - personal experience moved out of the talk and into a prepared answer;
+  - the matching questions, notes, words, reading and fact checks were updated.
+
+### Why
+SIRI's guide for choosing topics says the talk should explain the topic "uden (i særlig grad) at inddrage personlige erfaringer". Personal experience belongs in the interview, to back up an opinion. The public page also asks for an introduction that presents "2-3 relevante underpunkter". The earlier draft broke both rules. The criteria are public, so they live in the repo. The learner's talk stays private.
+
+### What worked
+- The talk validated at 274–293 words for each draft.
+- Clips were re-recorded incrementally: 18, 10 and 21 new clips. Only changed texts were sent to Azure.
+- In the browser, the Scoring pane rendered with its quotes, translations and tips, and the account loaded the new draft.
+
+### What didn't work
+- SIRI's full grading guide (bedømmelsesvejledningen) is only on its assessor-training site, which needs a teacher login. A search found no other graded PD3 presentations.
+- My first recommendation (keep one personal sentence in the talk) was wrong. Reading the topic guide corrected it.
+
+### What I learned
+SIRI's own guidance is specific about the presentation: 2–3 points, about 2 minutes, notes not a script, and personal experience kept for the questions. Checking the official sources before advising would have avoided one round of drafts.
+
+### What was tricky
+Avoiding an unsourced number for medieval churches. The talk makes the claim without a figure and cites lex.dk's article on medieval church building.
+
+### What warrants review
+- The Scoring pane with seven pills, at phone width. It was only checked at desktop width.
+
+### Future work
+- Use the official criteria checklist in the Writing tab as well, if SIRI publishes a public equivalent there.
+
+## Step 11: Transcribe and analyse SIRI's example exam
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** It might be great if you can find some scored/graded examples online. But if not, use your best judgement for now. / Also, let's look at the transcription of the example and it's analysis. That might be useful. / Copy the video files to the root of this folder, so it's useful later on.
+**Interpretation:** Transcribe SIRI's published video of a passed PD3 oral exam, analyse it against the criteria, and add it as a second example. Keep the video locally.
+**Inferred intent:** Learn from a real, officially passed performance.
+
+### What I did
+- A background agent downloaded the video and extracted the audio with `afconvert`, because ffmpeg isn't installed.
+  - The video is `pd3-praes-9.mp4`: 341 MB and 10:38 long, from danskogproever.dk.
+  - The agent transcribed it with Azure fast transcription on the learner's Free F0 resource (da-DK, diarization). It was accepted in one call.
+- Added the Delprøve 1 talk ("Udfordringer for sundhedssystemet") and three question chains as a second example in the private topic. It is lightly corrected, so the read-aloud buttons model correct Danish, and the real errors are listed in the comments.
+- Copied the video, the transcript, the raw Azure output and still frames to `/siri-example/`, which is git-ignored.
+- Reworded two code comments that assumed an example is always on the same topic.
+
+### Why
+A real passed exam shows how strict the timing is and how examiners follow up, which a script alone can't.
+
+### What worked
+- The examiner's turns and the candidate's turns came out clearly separated.
+- The Example pane rendered both examples.
+
+### What didn't work
+- Recognition was poor in a few passages of the talk; for example, "den stigende mange. På lea og plejepersonale" is probably "mangel på læger og plejepersonale". I reconstructed these and say so in the comments.
+- Diarization tagged two short candidate interjections as the examiner.
+
+### What I learned
+- The candidate was stopped at 2:06 with 233 words, at about 110 words a minute. The third point was cut and there was no ending, but the exam still passed.
+- The examiner asked a reasoning question first, then "Hvordan?" after almost every answer.
+- Explicit "For det første / andet / tredje" signposting was used and accepted.
+
+### What was tricky
+Deciding how far to correct the transcript. A verbatim text would make the read-aloud model the mistakes, so the corrections and the original errors are kept apart.
+
+### What warrants review
+- The learner's 274-word talk may run past 2:15 at a slower pace. The example's notes list which sentences to cut first.
+
+### Future work
+- The open question about the first example's label is still unanswered.
