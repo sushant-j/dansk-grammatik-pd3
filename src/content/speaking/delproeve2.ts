@@ -164,6 +164,12 @@ export function d2SpokenTexts(p: D2Pack): string[] {
     ...new Set([
       ...p.topics.flatMap((t) => [t.intro, ...chain(t.first.A), ...chain(t.first.B), ...chain(t.second)]),
       ...p.patterns.flatMap((x) => [x.frame, ...x.phrases.map((ph) => ph.da)]),
+      // Prep pages: the Danish notes, words and phrases each have a play button.
+      ...Object.values(p.prep ?? {}).flatMap((pr) => [
+        ...pr.notes.flatMap((n) => n.points),
+        ...pr.words.map((w) => w.da),
+        ...pr.phrases.map((ph) => ph.da),
+      ]),
     ]),
   ];
 }
