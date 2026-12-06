@@ -57,3 +57,6 @@ supabase/.temp/
 
 # Learner's own writing material (own answers, classmates' texts, course papers): local only.
 more data for reference/
+
+# SIRI example exam video and its transcript (large; kept locally only)
+siri-example/

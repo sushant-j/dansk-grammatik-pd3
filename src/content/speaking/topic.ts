@@ -66,7 +66,7 @@ export interface Note {
 }
 
 /**
- * Someone else's talk on the same topic, with an analysis in English: what
+ * Another talk (on this topic or another), with an analysis in English: what
  * the text does well, what it could do better, which facts hold up, and what
  * the learner can borrow (structure, not sentences).
  */
@@ -104,7 +104,7 @@ export interface SpeakingTopic {
   words: { title: string; items: TopicWord[] }[];
   reading: ReadingItem[];
   factChecks: FactCheck[];
-  /** Other talks on the same topic, analysed. Not held to this topic's 2-minute rules. */
+  /** Other talks, analysed (on this topic or another). Not held to this topic's 2-minute rules. */
   examples?: ExampleTalk[];
 }
 
