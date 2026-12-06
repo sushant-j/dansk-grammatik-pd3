@@ -482,3 +482,86 @@ Deciding how far to correct the transcript. A verbatim text would make the read-
 
 ### Future work
 - The open question about the first example's label is still unanswered.
+
+## Step 12: A talk built on a presentation method
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** I found some tips about the structure on this video: https://www.youtube.com/watch?v=zY-KJGuqBZE Can you check if this can help me improve my presentation even more? Let's start with a draft version again before I read and approve it, then the audio, etc. [three slides] / I think this analysis is good, and the draft looks tighter. Let's update it with audio, etc.
+**Interpretation:** Compare the video's method with SIRI's criteria, then redraft the private talk with it. Wait for approval, then record the audio.
+**Inferred intent:** Tighten the talk so every point explains why it matters for society.
+
+### What I did
+- Worked from the slides; I didn't open the video itself. The method has two parts:
+  - a five-part frame: Intro → Baggrund → Vurdering → Opsummering → Tak;
+  - the "LØG" (onion) method inside each point: Pointe → hvorfor / hvordan / for eksempel → Resultat ("Derfor… / På den måde…").
+- The frame matched the talk already. The real gain was the missing result sentences.
+- Wrote Draft 7: 260 words, about 1:56 at a normal pace. To make room for the result sentences, I cut three details and moved them into a new Q&A answer.
+- Added two "explain" questions that the new result sentences invite.
+- Re-recorded the changed clips and uploaded them. This was a data change only.
+
+### Why
+SIRI's criteria reward explaining and giving reasons. A result sentence states the consequence instead of leaving it implied, and the examiner's follow-up then builds on it.
+
+### What worked
+- The validator accepted the draft at 260 words.
+- The slides gave enough detail without the video.
+
+### What didn't work
+The slides suggest "Vurdering = fordele/ulemper" (pros and cons). That doesn't fit a topic about a role, and the learner had chosen a positive angle, so the draft uses the "betydning" (significance) reading of Vurdering instead.
+
+### What I learned
+A structure that sounds formulaic on paper still reads naturally once each step is a content sentence, not an announcement.
+
+### What was tricky
+Keeping the talk at about 2 minutes. SIRI's passed example was cut off at 2:06, so every added sentence had to be paid for with a cut.
+
+### What warrants review
+Nothing in code: this was a content change only.
+
+### Future work
+Time several practice runs at the learner's own pace.
+
+## Step 13: Hear just the selected words
+
+**Author:** main (feature built by a background agent; reviewed, run and tuned by main)
+
+### Prompt Context
+
+**Verbatim prompt:** Also, can you try and build a feature on a parallel thread that would allow me to select a word or a phrase/sentence, and hear the audio just for that? That would help me practice specific difficult parts for pronounciations and rhythm. / The audio selection is good enough. It still plays a bit from before, and sometimes a bit from after. But that's okay if it's too difficult to get accurate?
+**Interpretation:** On the web, a text selection inside a Danish text offers playback of just that part. It should come from the natural recorded clip, cut by per-word timings, with slower and repeat options.
+**Inferred intent:** Drill hard words and the rhythm of specific phrases.
+
+### What I did
+- **Timing logic:** `/src/speaking/wordTimings.ts` aligns Azure word-boundary events to the text, maps a selection to a time window, and checks the timings fit their texts. `/src/speaking/wordTimings.test.ts` tests it with invented sentences only.
+- **Selection player:** `/src/ui/speaking/SelectionPlayer.web.tsx` shows a pill with Hear, 0.75× and Repeat, portalled to the page body like the exam's "Add to set" pill. `/src/ui/speaking/SelectionPlayer.tsx` is a no-op stub for native.
+- **Clip player:** `playClipRange` in `/src/ui/vocab/clips.ts` starts the clip muted, seeks to the window's start, unmutes, and stops by polling the playback position on each animation frame.
+- **Where it works:** the Talk sections, the Q&A, and the Example sections and questions.
+- **Recording:** `/scripts/speaking-audio.mjs` now records through the Speech SDK (a devDependency, never in the app bundle), because only the SDK reports word boundaries. A `--timings` mode re-records old clips.
+- **Upload and loading:** `/scripts/upload-speaking.mjs` stores `audioTimings` on the topic row. The audio-link cache key in `/src/speaking/store.ts` now includes the clip paths.
+- **Audio run:** all 172 clips were re-recorded with timings (19,396 characters) and uploaded, with timings for 116 texts.
+
+### Why
+Cutting the selection from the recording of the whole text keeps its connected-speech rhythm, which the device voice reading isolated words can't give.
+
+### What worked
+In the browser at phone width, selecting a phrase showed the pill, and Hear played that slice of the signed clip, stopping at 18.6 s, where the phrase is. The learner confirmed by ear that it is good enough.
+
+### What didn't work
+- The agent's single test call to Azure was blocked by a permission prompt, so main ran the timings pass.
+- The first version padded every selection by 80 ms on each side. The learner heard bits of the neighbouring words. Measured over 3,079 word pairs, 76% have a 0 ms gap between them, because connected speech has no pauses between words. The padding now reaches only into silence and is clamped to the neighbouring words' boundaries.
+
+### What I learned
+Word boundaries from TTS sit flush against each other in running speech, so any fixed padding bleeds into the next word.
+
+### What was tricky
+Seeking reliably on Safari, which ignores a seek before the clip's metadata has loaded. The player starts muted inside the tap and unmutes once the seek completes.
+
+### What warrants review
+- iOS long-press selection is untested.
+- Azure's own boundaries may be a few tens of milliseconds off.
+
+### Future work
+Possibly a small user-adjustable trim, if some words still sound clipped or bleed.

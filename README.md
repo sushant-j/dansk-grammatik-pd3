@@ -492,6 +492,8 @@ The Speak tab shows a learner's own prepared topic:
 - a reading pack;
 - optionally, analysed example talks (`examples`, on this topic or another), with English translations, section-by-section comments and what transfers to your own talk, shown on an Example pane.
 
+On the web, selecting part of a Danish text shows a small player (Hear, 0.75×, Repeat) that plays just that stretch, cut from the recorded clip with Azure word timings (`src/speaking/wordTimings.ts`, `src/ui/speaking/SelectionPlayer.web.tsx`). `npm run speaking:audio` records through the Speech SDK to get those timings; `-- --timings` adds them to clips recorded before.
+
 A Scoring pane, shown to everyone with a topic, quotes SIRI's official assessment criteria for Delprøve 1 in Danish. Each quote has an English translation and a practical tip, and links to its source (`src/content/speaking/criteria.ts`). These are public texts, so they ship with the app.
 
 A prepared monologue is personal, so neither the topic nor its audio ships with the app. Only the types and the validator do (`src/content/speaking/topic.ts`). Other accounts see an empty state.
