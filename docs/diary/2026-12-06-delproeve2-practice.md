@@ -1,0 +1,110 @@
+# Diary: Delprøve 2 practice section
+
+The learner, who sits the PD3 oral exam on 8 December 2026, asked for practice material for Delprøve 2: the unprepared part where the candidate gets a topic, sees two pictures and answers the examiner's questions. The material comes from the learner's own copies of past SIRI papers in the git-ignored `/data-from-past-tests-pdf/`. Most of the examiner booklets and the drawings are not published by SIRI, so all content is owner-only: it lives in `content-private/speaking/` and a second `speaking_items` row. Only the code and types are in the repo.
+
+## Step 1: Plan from the past papers, and build the section
+
+**Author:** main (data and UI built by four background agents, then reviewed, merged, recorded and uploaded by main)
+
+### Prompt Context
+
+**Verbatim prompt:** Now let's make a plan to add delprove 2 related material as well. Can you start by looking at the material in the data-from-past-tests-pdf folder in this directory? And then let's make a new section to practice my delprove 2 parts. / [answers] Visibility: "Only me"; Scope: "Everything incl. recording". / Yes, go ahead. on a parallel track if possible. [the two extra topics]
+**Interpretation:**
+- Turn the speaking booklets and picture sheets into a practice pack: real questions, pictures and model answers.
+- Add a Delprøve 2 section to the Speak tab with a mock exam, question patterns, a topic list, the scoring criteria and on-device recording.
+**Inferred intent:** Be able to rehearse the unprepared part the way it actually runs.
+
+### What I did
+- **Survey:** the folder has a speaking booklet and picture sheet for 17 sittings, 2015 V – 2024 S (2022 S has none). The app's archive had nothing from 2021–2023.
+- **Data format:** defined `/src/content/speaking/delproeve2.ts` (topics, question chains, patterns, validator). Then four agents worked in parallel:
+  - transcribed the 2021–2023 booklets into 15 new topics with model answers and 8 recurring question patterns;
+  - converted the 2015–2020 and 2024 archive topics using the booklets;
+  - cut 102 drawings out of the picture sheets;
+  - built the UI.
+- **UI** (`/src/ui/speaking/d2/`, `/src/speaking/d2Store.ts`, `/src/speaking/d2Session.ts`, `/src/speaking/d2Prefs.ts`):
+  - a Delprøve 1 · Delprøve 2 switch;
+  - Simulate (10-second look, examiner audio played listening-first, answer timer, MediaRecorder recordings kept only in memory, model answers);
+  - Patterns, Topics and the Delprøve 2 criteria on Scoring.
+- **Scripts:**
+  - `/scripts/speaking-audio.mjs` now also records the pack: the examiner's lines in `da-DK-JeppeNeural`, everything else in Christel.
+  - `/scripts/upload-speaking.mjs` now uploads the `delproeve-2` row, the clips and the pictures under `<owner>/d2/`.
+- **Results:** merged 54 topics (later 55), recorded 752 clips (161k characters) and uploaded them.
+
+### Why
+Owner-only storage was the learner's choice. A second row in the existing table, plus folders in the existing private bucket, avoided a new migration.
+
+### What worked
+- In the browser: the switch, drawing a topic, the real pictures, examiner clips played from signed URLs, reveal, and the model answer.
+- The pattern count across all 51 booklet topics: "Hvorfor tror du …?" and "Hvilke fordele og ulemper …?" appear in every one.
+
+### What didn't work
+- The live app's Delprøve 1 query picks the newest `speaking_items` row. Uploading the D2 row after the D1 row would have made the live Speak tab load the pack as a topic and crash. The fix has two parts:
+  - the client now uses `.neq('id', 'delproeve-2')`;
+  - the upload re-stamps the topic row last.
+
+  I checked: `my-topic` is newest.
+- I launched the first recording with `npm run speaking:audio 2>&1 | tail -5`, so no progress showed until the end. The learner couldn't see anything running and asked for a running status. I then added a file-count watcher.
+
+### What I learned
+SIRI asks the same two obligatory question types in every Delprøve 2 topic, so answer frames for them pay off on any topic.
+
+### What was tricky
+- Captions are missing on the 2015–2018 sheets, so those were written from the questions.
+- 2015 S has no sheet at all, so its three topics have no pictures.
+
+### What warrants review
+- Recording on a real device.
+- On iPhone, chained examiner clips after the first one, because of Safari's autoplay rules.
+
+### Future work
+None beyond step 2.
+
+## Step 2: Fit one screen, free practice, exam-day sets and prep pages
+
+**Author:** main (sets, merge, fixes, verification); UI and prep pages by four background agents
+
+### Prompt Context
+
+**Verbatim prompt:** When showing the topics for Delprove 2, can you make them fit on one screen in desktop mode? / Also, give a practice mode without a timer and free movement. / In the free practice mode, the images are too small. [...] / On a group chat with all the students taking the exam, there was this message showing the topics along with their dates from the last year. [...] Should my practice mode for Delprove 2 be similar? / My exam is on 8.12. [...] let's change the practice and simulation mode so that it starts with selection first [...] group the topics now into sets of three [...] a preparation page per each topic area, with notes, questions, key words/phrases and links for further reading per each topic page. / Also make the prep audio sound better [...]
+**Interpretation:** Make the run fit a desktop screen, add an untimed free mode, and practise the way the exam day works. The day-set is chosen first, then a blind A, B or C, with the most likely sets prioritised. Each likely topic gets a prep page.
+**Inferred intent:** Focus the last two days before the exam on what is most likely to come up.
+
+### What I did
+- **Layout:**
+  - On wide screens (1000 px or more), the look phase shows the pictures side by side, sized to the window height. The questions use two columns. The page widens to 1240 px during a run.
+  - Free practice has no timers, has chips to jump between steps, and lets you tap a picture to switch to it. It opens on the large pictures and has a "Show pictures large" link back to them.
+- **Schedules:** the group chat's tables show that December 2024 reused old topics in day-sets of three, one per area. December 2026's first three days repeated three of 2024's days exactly. That leaves 7 likely sets: the 2024 days 2, 3, 5, 9, 10, 12 and 13. 28 of the 29 topics were already in the pack.
+- **Arbejdstid:** 2022 S has no booklet, so an agent wrote it in the standard pattern and labelled it as such.
+- **Types:** added `D2Set`, `D2_AREAS`, `D2Prep` and `areaOf`.
+- **Agents:**
+  - three wrote prep pages, one per area: notes on each examiner question, words, phrases, and 3–5 links checked with curl;
+  - one built set selection, then the blind or face-up A/B/C pick, Topics grouped by set, the Prep tab and `TopicPage`.
+- **Fixed:** the run header showed the topic's original "Emne A" after the learner picked C. It now reads "topic C · first asked Sommer 2019 as Emne A".
+
+### Why
+The real exam is a blind letter pick from one day's sheet. Practising that way removes the comfort of choosing favourites.
+
+### What worked
+In the browser at desktop width with real data:
+- a random likely day, the blind cards, C, then the Transportformer pictures;
+- the Prep tab, and the "Arbejde og sprog" page with notes, words and links.
+
+956 tests pass.
+
+### What didn't work
+- Many candidate links returned 404 or 429 (sst.dk, some lex.dk and borger.dk pages), so the agents dropped them.
+- Chrome won't size the window below about 600 px, so the agent checked phone width inside an iframe.
+
+### What I learned
+Day-sets repeat as a whole, which makes the prediction much sharper than topic frequency alone.
+
+### What was tricky
+Keeping the day's A/B/C separate from each topic's original Emne letter.
+
+### What warrants review
+- Phone-width use of the A/B/C cards and the topic pages on a real phone.
+- Going back from a topic page lands at the top of the list.
+
+### Future work
+- Mark the 7 Dec 2026 set as used once the learner reports it.
+- Record prep audio in progress (Christel), uploaded without a deploy.
