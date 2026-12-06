@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
+    "microsoft-cognitiveservices-speech-sdk": "^1.53.0",
     "typescript": "~6.0.3",
     "vitest": "^3.2.7"
   },
@@ -48,7 +49,7 @@
     "exam:upload": "vitest run src/content/exams && node scripts/upload-exam-papers.mjs",
     "exam:difficulty": "node scripts/exam-difficulty.mjs",
     "writing:upload": "vitest run src/content/writing && node scripts/upload-writing.mjs",
-    "speaking:audio": "node scripts/speaking-audio.mjs",
+    "speaking:audio": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/speaking-audio.mjs",
     "speaking:upload": "vitest run src/content/speaking && node scripts/upload-speaking.mjs"
   },
   "private": true

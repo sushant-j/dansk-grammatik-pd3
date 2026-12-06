@@ -20,6 +20,7 @@ import { Screen } from '../../src/ui/Screen';
 import { Segmented } from '../../src/ui/Segmented';
 import { Button, Card, Label, Txt, s } from '../../src/ui/primitives';
 import { useTheme } from '../../src/ui/theme';
+import { SELECTION_PLAYS, SayBlock, SelectionPlayer } from '../../src/ui/speaking/SelectionPlayer';
 import { SpeakButton } from '../../src/ui/vocab/SpeakButton';
 import { isNatural, loadVoices, pickDanishVoice, useVoicePref } from '../../src/ui/vocab/danishVoice';
 
@@ -84,13 +85,15 @@ export default function SpeakingScreen() {
 
       <Segmented options={topic.examples?.length ? [...PANES, EXAMPLE_PANE] : PANES} value={pane} onChange={setPane} compact />
 
-      {pane === 'talk' ? <TalkPane topic={topic} /> : null}
-      {pane === 'notes' ? <NotesPane topic={topic} /> : null}
-      {pane === 'questions' ? <QuestionsPane topic={topic} /> : null}
-      {pane === 'words' ? <WordsPane topic={topic} /> : null}
-      {pane === 'read' ? <ReadPane topic={topic} /> : null}
-      {pane === 'scoring' ? <ScoringPane /> : null}
-      {pane === 'example' && topic.examples?.length ? <ExamplePane examples={topic.examples} /> : null}
+      <SelectionPlayer timings={topic.audioTimings}>
+        {pane === 'talk' ? <TalkPane topic={topic} /> : null}
+        {pane === 'notes' ? <NotesPane topic={topic} /> : null}
+        {pane === 'questions' ? <QuestionsPane topic={topic} /> : null}
+        {pane === 'words' ? <WordsPane topic={topic} /> : null}
+        {pane === 'read' ? <ReadPane topic={topic} /> : null}
+        {pane === 'scoring' ? <ScoringPane /> : null}
+        {pane === 'example' && topic.examples?.length ? <ExamplePane examples={topic.examples} /> : null}
+      </SelectionPlayer>
     </Screen>
   );
 }
@@ -104,6 +107,11 @@ function TalkPane({ topic }: { topic: SpeakingTopic }) {
     <View style={{ gap: t.space(3) }}>
       <Timer />
       <VoiceHint />
+      {SELECTION_PLAYS ? (
+        <Txt variant="label" color={t.c.textMuted} style={{ paddingHorizontal: t.space(1), lineHeight: 19 }}>
+          Select a word, phrase or sentence to hear just that part, slower or on repeat.
+        </Txt>
+      ) : null}
       <View style={[s.rowBetween, { paddingHorizontal: t.space(1) }]}>
         <Txt variant="label" color={t.c.textMuted}>
           {monologueWords(topic)} words · planned {fmt(monologueSeconds(topic))}
@@ -136,9 +144,11 @@ function SectionCard({ section }: { section: MonologueSection }) {
           <SpeakButton text={section.da} label={section.heading} size="sm" />
         </View>
       </View>
-      <Txt variant="body" style={{ marginTop: t.space(2), lineHeight: 24 }}>
-        {section.da}
-      </Txt>
+      <SayBlock text={section.da} style={{ marginTop: t.space(2) }}>
+        <Txt variant="body" style={{ lineHeight: 24 }}>
+          {section.da}
+        </Txt>
+      </SayBlock>
       <Pressable onPress={() => setEn((v) => !v)} accessibilityRole="button" style={{ marginTop: t.space(2) }}>
         <Txt variant="label" color={t.c.accent}>
           {en ? 'Hide English' : 'Show English'}
@@ -307,9 +317,11 @@ function QuestionCard({ item }: { item: FollowUp }) {
   return (
     <Card>
       <View style={[s.row, { gap: t.space(2), alignItems: 'flex-start' }]}>
-        <Txt variant="body" style={{ flex: 1, fontWeight: '600', lineHeight: 22 }}>
-          {item.q}
-        </Txt>
+        <SayBlock text={item.q} style={{ flex: 1 }}>
+          <Txt variant="body" style={{ fontWeight: '600', lineHeight: 22 }}>
+            {item.q}
+          </Txt>
+        </SayBlock>
         <SpeakButton text={item.q} label="the question" size="sm" />
       </View>
       <Pressable
@@ -326,9 +338,11 @@ function QuestionCard({ item }: { item: FollowUp }) {
       {open ? (
         <View style={{ marginTop: t.space(2), gap: t.space(1.5) }}>
           <View style={[s.row, { gap: t.space(2), alignItems: 'flex-start' }]}>
-            <Txt variant="body" style={{ flex: 1, lineHeight: 23 }}>
-              {item.a}
-            </Txt>
+            <SayBlock text={item.a} style={{ flex: 1 }}>
+              <Txt variant="body" style={{ lineHeight: 23 }}>
+                {item.a}
+              </Txt>
+            </SayBlock>
             <SpeakButton text={item.a} label="the model answer" size="sm" />
           </View>
           <Txt variant="label" color={t.c.textMuted} style={{ lineHeight: 19 }}>
@@ -632,9 +646,11 @@ function ExampleSection({
           <SpeakButton text={section.da} label={section.heading} size="sm" />
         </View>
       </View>
-      <Txt variant="body" style={{ marginTop: t.space(2), lineHeight: 24 }}>
-        {section.da}
-      </Txt>
+      <SayBlock text={section.da} style={{ marginTop: t.space(2) }}>
+        <Txt variant="body" style={{ lineHeight: 24 }}>
+          {section.da}
+        </Txt>
+      </SayBlock>
       <Pressable onPress={() => setEn((v) => !v)} accessibilityRole="button" style={{ marginTop: t.space(2) }}>
         <Txt variant="label" color={t.c.accent}>
           {en ? 'Hide English' : 'Show English'}
@@ -682,9 +698,11 @@ function QA({ q, a, en }: { q: string; a: string; en: string }) {
   return (
     <View>
       <View style={[s.row, { gap: t.space(2), alignItems: 'flex-start', marginTop: t.space(1) }]}>
-        <Txt variant="body" style={{ flex: 1, fontWeight: '600', lineHeight: 22 }}>
-          {q}
-        </Txt>
+        <SayBlock text={q} style={{ flex: 1 }}>
+          <Txt variant="body" style={{ fontWeight: '600', lineHeight: 22 }}>
+            {q}
+          </Txt>
+        </SayBlock>
         <SpeakButton text={q} label="the question" size="sm" />
       </View>
       <Pressable
@@ -701,9 +719,11 @@ function QA({ q, a, en }: { q: string; a: string; en: string }) {
       {open ? (
         <View style={{ marginTop: t.space(1.5), gap: t.space(1) }}>
           <View style={[s.row, { gap: t.space(2), alignItems: 'flex-start' }]}>
-            <Txt variant="body" style={{ flex: 1, lineHeight: 23 }}>
-              {a}
-            </Txt>
+            <SayBlock text={a} style={{ flex: 1 }}>
+              <Txt variant="body" style={{ lineHeight: 23 }}>
+                {a}
+              </Txt>
+            </SayBlock>
             <SpeakButton text={a} label="the answer" size="sm" />
           </View>
           <Txt variant="label" color={t.c.textMuted} style={{ lineHeight: 19 }}>

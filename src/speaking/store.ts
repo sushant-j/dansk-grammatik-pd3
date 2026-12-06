@@ -14,10 +14,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSession } from '../auth/session';
 import { supabase } from '../auth/supabase';
 import type { SpeakingTopic } from '../content/speaking/topic';
+import type { WordTiming } from './wordTimings';
 import { useClips } from '../ui/vocab/clips';
 
-/** A topic as stored: plus spoken text → object path of its recorded clip. */
-export type StoredTopic = SpeakingTopic & { audio?: Record<string, string>; audioVoice?: string };
+/**
+ * A topic as stored: plus spoken text → object path of its recorded clip, and
+ * spoken text → when each word is said in that clip (for playing a selection;
+ * texts of two words or more, see scripts/speaking-audio.mjs).
+ */
+export type StoredTopic = SpeakingTopic & {
+  audio?: Record<string, string>;
+  audioVoice?: string;
+  audioTimings?: Record<string, WordTiming[]>;
+};
 
 /** 'none': signed in, but this account has no speaking topic. */
 export type SpeakingLoadState = 'loading' | 'ready' | 'none' | 'offline' | 'signedOut';
@@ -68,7 +77,8 @@ async function fetchTopic(userId: string): Promise<StoredTopic | null> {
 /** Sign every clip of the topic in one call and hand text → URL to the player. */
 async function signAudio(userId: string, topic: StoredTopic) {
   const audio = topic.audio ?? {};
-  const version = `${topic.version}|${Object.keys(audio).length}|${topic.audioVoice ?? ''}`;
+  // The paths too: re-recorded clips (word timings) get new names, and the old ones are deleted.
+  const version = `${topic.version}|${topic.audioVoice ?? ''}|${Object.values(audio).sort().join(',')}`;
   if (signed && signed.userId === userId && signed.version === version && signed.until > Date.now()) return;
   if (!supabase || !Object.keys(audio).length) return;
   const texts = Object.keys(audio);

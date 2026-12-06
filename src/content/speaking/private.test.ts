@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { timingProblems, type WordTiming } from '../../speaking/wordTimings';
 import { spokenTexts, validateSpeakingTopic, type SpeakingTopic } from './topic';
 
 const DIR = path.join(__dirname, '../../../content-private/speaking');
@@ -23,5 +24,15 @@ describe.skipIf(!fs.existsSync(TOPIC))('private speaking topic (content-private/
     const audio = JSON.parse(fs.readFileSync(AUDIO, 'utf8')) as { files: Record<string, string> };
     const missing = spokenTexts(topic).filter((t) => !audio.files[t] || !fs.existsSync(path.join(DIR, 'audio', path.basename(audio.files[t]))));
     expect(missing).toEqual([]);
+  });
+
+  it.skipIf(!fs.existsSync(AUDIO))('has word timings that fit their texts (else run npm run speaking:audio -- --timings)', () => {
+    const audio = JSON.parse(fs.readFileSync(AUDIO, 'utf8')) as { files: Record<string, string>; timings?: Record<string, WordTiming[]> };
+    // Report by position, not text: test output shouldn't quote the private topic.
+    const bad = Object.entries(audio.files)
+      .map(([text, name]) => ({ name, p: audio.timings?.[name] ? timingProblems(text, audio.timings[name]) : [] }))
+      .filter((x) => x.p.length)
+      .map((x) => `${x.name}: ${x.p[0]}`);
+    expect(bad).toEqual([]);
   });
 });

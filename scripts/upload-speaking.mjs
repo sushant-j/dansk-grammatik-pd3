@@ -7,7 +7,8 @@
  * Reads content-private/speaking/ (kept out of git: a prepared monologue is
  * personal):
  *   my-topic.json   the SpeakingTopic
- *   audio.json      { voice, files: { spoken text → mp3 file name } }
+ *   audio.json      { voice, files: { spoken text → mp3 file name },
+ *                     timings: { mp3 file name → word timings } }
  *   audio/*.mp3     made by `npm run speaking:audio`
  *
  * The topic goes into `speaking_items` and the clips into the private bucket
@@ -93,12 +94,21 @@ if (stale.length) {
 
 // ── Topic ────────────────────────────────────────────────────────────────
 const audio = Object.fromEntries(Object.entries(manifest.files).map(([text, name]) => [text, `${owner}/${name}`]));
-const content = { ...topic, audio, audioVoice: manifest.voice };
+// Word timings, for playing a selected phrase: only texts of two words or more
+// (a single word is played whole by its button), keyed by text like `audio`.
+const timings = manifest.timings ?? {};
+const audioTimings = Object.fromEntries(
+  Object.entries(manifest.files)
+    .filter(([text, name]) => timings[name]?.length > 1 && /\s/.test(text.trim()))
+    .map(([text, name]) => [text, timings[name]]),
+);
+const content = { ...topic, audio, audioVoice: manifest.voice, audioTimings };
 const { error: upsertError } = await client
   .from('speaking_items')
   .upsert({ id: topic.id, content, owner, updated_at: new Date().toISOString() }, { onConflict: 'id' });
 if (upsertError) fail(`Could not save the topic: ${upsertError.message}. Has migration 0005 been run?`);
 
 console.log(
-  `Topic "${topic.id}" (${topic.version}) saved. Audio: ${uploaded} uploaded, ${wanted.size - uploaded} already there, ${stale.length} stale removed.`,
+  `Topic "${topic.id}" (${topic.version}) saved. Audio: ${uploaded} uploaded, ${wanted.size - uploaded} already there, ${stale.length} stale removed; ` +
+    `word timings for ${Object.keys(audioTimings).length} texts.`,
 );
