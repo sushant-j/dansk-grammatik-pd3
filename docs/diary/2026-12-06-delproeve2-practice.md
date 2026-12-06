@@ -188,3 +188,41 @@ First-visit speed on a phone, where the pack is still downloaded once.
 
 ### Future work
 Possibly move `audioTimings` (half the row) into a lazily loaded storage file.
+
+## Step 5: Fix the Speak tab stuck on a spinner in production
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** The page is just showing a loading icon when I visit the speaking tab, on the deployed version. / Once it's fixed, /release
+**Interpretation:** The live Speak tab never got past its spinner. Find out why, fix it, and ship.
+**Inferred intent:** A working Speak tab on the phone before the exam.
+
+### What I did
+- **Reproduced it:** the Chrome profile isn't signed in on the live site, so I stopped the dev server. I served the production `dist/` on the same origin, `localhost:8081`, with a small Python server that falls back to `index.html` for client routes, so the signed-in session in localStorage applied. The page showed the endless spinner, with no app error in the console.
+- **Diagnosed it:** resource timing showed no `speaking_items` request at all, so the data stores never ran. The spinner was the gate in `/app/(tabs)/speaking.tsx`: `if (!hydrated)` on `useSpeakPrefs`. Its `hydrated` flag is set by `persistOptions`' `onRehydrateStorage` callback as `state.hydrated = true`. That mutation notifies no subscriber, so a screen that renders before storage has loaded never re-renders. The dev build happened to finish hydrating before the first render; the production build is faster.
+- **Fixed it:** `useSpeakPrefsReady()` in `/src/speaking/d2Prefs.ts` uses zustand's `persist.hasHydrated()` and `onFinishHydration`. The screen now waits on that instead.
+- **Verified:** in the production build both Delprøve 2 and Delprøve 1 load, and tests pass (956).
+
+### Why
+The other persisted stores don't gate rendering on that flag, which is why only the new Speak screen broke.
+
+### What worked
+Serving the real build on the signed-in origin reproduced the bug exactly and confirmed the fix.
+
+### What didn't work
+The bug shipped in `c270b14` because every check before that ran on the dev server, where the timing hid it.
+
+### What I learned
+- `persistOptions`' `hydrated` flag can't be used for a render gate.
+- A production-build check on the signed-in origin is worth doing for screens that wait on storage.
+
+### What was tricky
+Getting a signed-in session on a production bundle without entering credentials.
+
+### What warrants review
+Whether `persistOptions` should stop exposing a `hydrated` flag that can't drive renders.
+
+### Future work
+Consider a shared `useHydrated(store)` helper.
