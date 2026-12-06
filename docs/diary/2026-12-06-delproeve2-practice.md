@@ -145,3 +145,46 @@ Listen to a few prep words on the live site.
 
 ### Future work
 Mark the 7 December 2026 day-set as used when the learner reports it.
+
+## Step 4: Make the Speak tab load fast again
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** https://dansk-grammatik.vercel.app/speaking this is taking much longer to load now?
+**Interpretation:** Find why the Speak tab got slower after the Delprøve 2 release, and fix it.
+**Inferred intent:** Practise on the phone without waiting for pictures and audio every visit.
+
+### What I did
+- **Measured with the service key:**
+  - the `delproeve-2` row is 1,396 KB, of which `audioTimings` is 748 KB and the `audio` map 302 KB;
+  - fetching it took 736 ms;
+  - signing its 1,784 paths took 1,019 ms in four sequential `createSignedUrls` calls of 500 each.
+- **Measured locally:** the page showed the cached pack, but pictures and clips waited for the full re-download and then the sequential signing, on every visit.
+- **Changed `/src/speaking/d2Store.ts`:**
+  - a tiny `select('updated_at')` check, downloading `content` only when the row changed;
+  - the cache now stores `{ pack, updatedAt }` under a new key, and the old v1 key (another 1.4 MB) is removed;
+  - signed links are saved in localStorage for their 12-hour life;
+  - links are signed straight from the cached pack, the chunks are signed in parallel, and concurrent signings of the same pack version are deduplicated.
+
+### Why
+Clips and pictures only play once their links are signed. Re-downloading an unchanged 1.4 MB pack and re-signing 1,800 links on every visit was pure waiting, which is worst on mobile data.
+
+### What worked
+On a return visit, local resource timing showed one `speaking_items?select=updated_at` request (585–667 ms after navigation), with no content download and no signing. A drawn topic's pictures appeared at once. localStorage holds about 2.7 MB in total.
+
+### What didn't work
+I couldn't measure the live site in Chrome, because that browser isn't signed in there and entering the learner's password isn't something I do. All measurements were on localhost, against the same Supabase data.
+
+### What I learned
+At this size the signing round-trips cost as much as the download, so caching the signed links matters as much as caching the data.
+
+### What was tricky
+Keeping two signings (cached and fresh) from racing, while staying within the browser's roughly 5 MB localStorage limit.
+
+### What warrants review
+First-visit speed on a phone, where the pack is still downloaded once.
+
+### Future work
+Possibly move `audioTimings` (half the row) into a lazily loaded storage file.
