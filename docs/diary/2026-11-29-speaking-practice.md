@@ -565,3 +565,52 @@ Seeking reliably on Safari, which ignores a seek before the clip's metadata has 
 
 ### Future work
 Possibly a small user-adjustable trim, if some words still sound clipped or bleed.
+
+## Step 14: Listening-first questions and an exam notes sheet
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** I can bring notes to the exam. Can you show me some good suggestions on what keywords or notes I should write down that help me remember the topic flow, etc.? / To practice the Q&A, can you hide the text and only speak out the audio when I press the listen button? That would allow me to practice my listening skills. Show the question text only when I say reveal text. Remember this pattern for practising listening related tasks like Q&A. Also, the notes look fine. Let's replace the content in that tab with these, including the symbols.
+**Interpretation:**
+- Add a listening mode in which questions are audio-only until revealed, and make it the default.
+- Replace the Notes pane with the suggested one-page sheet layout.
+**Inferred intent:** Practise the exam as it really happens: the examiner only speaks, and the candidate has one A4 sheet of key words.
+
+### What I did
+- **Listening setting:** added `/src/speaking/listening.ts`, a `useListening` store kept on this device (`skema-listen-v1`) and on by default.
+- **Q&A:** in `/app/(tabs)/speaking.tsx`:
+  - `ListenToggle` is a switch card on the Q&A pane and on the Example pane's questions.
+  - `HeardQuestion` shows "Listen to the question…" with a larger play button and a Reveal text / Hide text control. `QuestionCard` and `QA` now use it.
+- **Notes sheet:**
+  - The Notes pane now has a symbol legend, the title with "⏱ 2 min", and an outline. Lines starting with ↳ or ⇒ are indented, ⇒ lines are bold, and quoted paragraph openers are in accent italics.
+  - The learner's notes data was rewritten in that format and uploaded. This was a data-only change; the clips were untouched.
+- **Memory:** recorded listening-first as the pattern for any listening practice.
+
+### Why
+In the exam the examiner's questions are only spoken, so reading them in practice trains the wrong skill. SIRI allows one A4 sheet of outline and key words, and the sheet mirrors the talk's Pointe → example → result structure, so a glance shows what comes next.
+
+### What worked
+In the browser at phone width:
+- the notes sheet rendered as designed;
+- questions were hidden by default;
+- Reveal showed the right question and Hide covered it again.
+
+Typecheck, tests (936 passed) and the web build are clean.
+
+### What didn't work
+The first rule for the bullet prefix treated any line starting with "P" as a pointe line (for example "positiv …"). It now requires "P" followed by a space.
+
+### What I learned
+Keeping the sheet's markers in the data (P, ↳, ⇒, “…”) lets one renderer handle both outline lines and plain key words without new fields on the topic type.
+
+### What was tricky
+Nothing else.
+
+### What warrants review
+- Listening mode on a phone's own browser.
+- The notes validator's 10-word limit counts symbols as words. The current lines fit, but a long line could trip it.
+
+### Future work
+- Move `ListenToggle` and `HeardQuestion` into `/src/ui/` when another screen, such as an oral-exam Q&A archive, adopts listening-first.
