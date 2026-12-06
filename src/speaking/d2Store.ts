@@ -34,9 +34,14 @@ const SIGNED_FOR_SECONDS = 12 * 60 * 60;
 /** Paths per createSignedUrls call: a pack has a few thousand texts. */
 const SIGN_CHUNK = 500;
 
-const cacheKey = (userId: string) => `skema-speaking-d2-v1-${userId}`;
+const cacheKey = (userId: string) => `skema-speaking-d2-v2-${userId}`;
+/** Signed links survive a reload: they last 12 hours, and signing ~1,800 paths is the slow part of a visit. */
+const linksKey = (userId: string) => `skema-speaking-d2-links-v1-${userId}`;
 
-let memory: { userId: string; pack: StoredD2Pack | null } | null = null;
+/** The cached pack and the row's `updated_at`, so an unchanged pack isn't downloaded again. */
+type Cached = { pack: StoredD2Pack | null; updatedAt: string | null };
+
+let memory: ({ userId: string } & Cached) | null = null;
 let signed: { userId: string; version: string; until: number } | null = null;
 
 /** Signed picture links (file name → URL), shared by every screen showing the pack. */
@@ -44,46 +49,66 @@ export const useD2Pictures = create<{ urls: Record<string, string> }>()(() => ({
   urls: {},
 }));
 
-async function readCache(userId: string): Promise<StoredD2Pack | null | undefined> {
-  if (memory?.userId === userId) return memory.pack;
+async function readCache(userId: string): Promise<Cached | undefined> {
+  if (memory?.userId === userId) return memory;
+  // The first cache format kept a second 1.4 MB copy; browsers allow ~5 MB per site.
+  void AsyncStorage.removeItem(`skema-speaking-d2-v1-${userId}`).catch(() => undefined);
   try {
     const raw = await AsyncStorage.getItem(cacheKey(userId));
     if (raw === null) return undefined;
-    const pack = JSON.parse(raw) as StoredD2Pack | null;
-    memory = { userId, pack };
-    return pack;
+    const cached = JSON.parse(raw) as Cached;
+    memory = { userId, ...cached };
+    return cached;
   } catch {
     return undefined;
   }
 }
 
-async function writeCache(userId: string, pack: StoredD2Pack | null) {
-  memory = { userId, pack };
+async function writeCache(userId: string, cached: Cached) {
+  memory = { userId, ...cached };
   try {
-    await AsyncStorage.setItem(cacheKey(userId), JSON.stringify(pack));
+    await AsyncStorage.setItem(cacheKey(userId), JSON.stringify(cached));
   } catch {
     // A full or unavailable cache only costs a refetch next time.
   }
 }
 
-async function fetchPack(userId: string): Promise<StoredD2Pack | null> {
+/**
+ * The current pack: first a tiny query for the row's `updated_at`, and the
+ * full pack (over a megabyte) only when it has changed since the cached copy.
+ */
+async function fetchPack(userId: string, cached: Cached | undefined): Promise<Cached> {
   if (!supabase) throw new Error('Accounts aren’t set up for this copy of the app.');
-  const { data, error } = await supabase.from('speaking_items').select('content').eq('id', D2_PACK_ID).limit(1);
-  if (error?.code === 'PGRST205') return null; // No speaking table: nothing to show.
+  const head = await supabase.from('speaking_items').select('updated_at').eq('id', D2_PACK_ID).limit(1);
+  if (head.error?.code === 'PGRST205') return { pack: null, updatedAt: null }; // No speaking table.
+  if (head.error) throw new Error(head.error.message);
+  const updatedAt = (head.data?.[0]?.updated_at as string | undefined) ?? null;
+  if (!updatedAt) {
+    await writeCache(userId, { pack: null, updatedAt: null });
+    return { pack: null, updatedAt: null };
+  }
+  if (cached?.pack && cached.updatedAt === updatedAt) return cached;
+  const { data, error } = await supabase.from('speaking_items').select('content, updated_at').eq('id', D2_PACK_ID).limit(1);
   if (error) throw new Error(error.message);
-  const pack = (data?.[0]?.content as StoredD2Pack | undefined) ?? null;
-  await writeCache(userId, pack);
-  return pack;
+  const fresh: Cached = {
+    pack: (data?.[0]?.content as StoredD2Pack | undefined) ?? null,
+    updatedAt: (data?.[0]?.updated_at as string | undefined) ?? updatedAt,
+  };
+  await writeCache(userId, fresh);
+  return fresh;
 }
 
-/** Sign many paths, a chunk at a time: path → URL (missing ones left out). */
+/** Sign many paths, in parallel chunks: path → URL (missing ones left out). */
 async function signPaths(paths: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (!supabase) return out;
-  for (let i = 0; i < paths.length; i += SIGN_CHUNK) {
-    const { data, error } = await supabase.storage
-      .from(BUCKET)
-      .createSignedUrls(paths.slice(i, i + SIGN_CHUNK), SIGNED_FOR_SECONDS);
+  const client = supabase;
+  const chunks: string[][] = [];
+  for (let i = 0; i < paths.length; i += SIGN_CHUNK) chunks.push(paths.slice(i, i + SIGN_CHUNK));
+  const results = await Promise.all(
+    chunks.map((c) => client.storage.from(BUCKET).createSignedUrls(c, SIGNED_FOR_SECONDS)),
+  );
+  for (const { data, error } of results) {
     if (error || !data) continue; // Those buttons fall back to the device voice.
     for (const d of data) if (d.signedUrl && d.path) out.set(d.path, d.signedUrl);
   }
@@ -96,11 +121,45 @@ function clearLinks() {
   signed = null;
 }
 
-async function signLinks(userId: string, pack: StoredD2Pack) {
+type SavedLinks = { version: string; until: number; audio: Record<string, string>; pictures: Record<string, string> };
+
+function packVersion(pack: StoredD2Pack): string {
   const audio = pack.audio ?? {};
   const pictures = pack.pictures ?? {};
-  const version = `${pack.version}|${pack.audioVoice ?? ''}|${Object.values(audio).sort().join(',')}|${Object.values(pictures).sort().join(',')}`;
+  return `${pack.version}|${pack.audioVoice ?? ''}|${Object.keys(audio).length}|${Object.values(audio).sort().join(',')}|${Object.values(pictures).sort().join(',')}`;
+}
+
+/** One signing at a time per pack version: the cached and the fresh pack are usually the same. */
+let inflight: { key: string; done: Promise<void> } | null = null;
+
+function signLinks(userId: string, pack: StoredD2Pack): Promise<void> {
+  const key = `${userId}|${packVersion(pack)}`;
+  if (inflight?.key === key) return inflight.done;
+  const done = signLinksNow(userId, pack).finally(() => {
+    if (inflight?.done === done) inflight = null;
+  });
+  inflight = { key, done };
+  return done;
+}
+
+async function signLinksNow(userId: string, pack: StoredD2Pack) {
+  const version = packVersion(pack);
   if (signed && signed.userId === userId && signed.version === version && signed.until > Date.now()) return;
+  const apply = (links: SavedLinks) => {
+    useClips.getState().setUrls('d2', links.audio);
+    useD2Pictures.setState({ urls: links.pictures });
+    signed = { userId, version, until: links.until };
+  };
+  // Links signed on an earlier visit, still valid for this exact pack: no network at all.
+  try {
+    const raw = await AsyncStorage.getItem(linksKey(userId));
+    const saved = raw ? (JSON.parse(raw) as SavedLinks) : null;
+    if (saved && saved.version === version && saved.until > Date.now()) return apply(saved);
+  } catch {
+    // Sign afresh below.
+  }
+  const audio = pack.audio ?? {};
+  const pictures = pack.pictures ?? {};
   const byPath = await signPaths([...Object.values(audio), ...Object.values(pictures)]);
   const pick = (m: Record<string, string>) => {
     const urls: Record<string, string> = {};
@@ -110,13 +169,14 @@ async function signLinks(userId: string, pack: StoredD2Pack) {
     }
     return urls;
   };
-  useClips.getState().setUrls('d2', pick(audio));
-  useD2Pictures.setState({ urls: pick(pictures) });
-  signed = {
-    userId,
-    version,
-    until: Date.now() + (SIGNED_FOR_SECONDS - 600) * 1000,
-  };
+  // Renew a little before they run out.
+  const links: SavedLinks = { version, until: Date.now() + (SIGNED_FOR_SECONDS - 600) * 1000, audio: pick(audio), pictures: pick(pictures) };
+  apply(links);
+  try {
+    await AsyncStorage.setItem(linksKey(userId), JSON.stringify(links));
+  } catch {
+    // Only costs a re-sign next visit.
+  }
 }
 
 export function usePrivateD2(): {
@@ -151,17 +211,19 @@ export function usePrivateD2(): {
       }
       const cached = await readCache(userId);
       if (cached !== undefined && live) {
-        setPack(cached);
-        setState(cached ? 'ready' : 'loading');
+        setPack(cached.pack);
+        setState(cached.pack ? 'ready' : 'loading');
+        // Pictures and audio straight from the cached pack, without waiting for the check below.
+        if (cached.pack) void signLinks(userId, cached.pack);
       }
       try {
-        const fresh = await fetchPack(userId);
+        const fresh = await fetchPack(userId, cached);
         if (!live) return;
-        setPack(fresh);
-        setState(fresh ? 'ready' : 'none');
-        if (fresh) await signLinks(userId, fresh);
+        if (fresh !== cached) setPack(fresh.pack);
+        setState(fresh.pack ? 'ready' : 'none');
+        if (fresh.pack) await signLinks(userId, fresh.pack);
       } catch {
-        if (live) setState(cached ? 'ready' : 'offline');
+        if (live) setState(cached?.pack ? 'ready' : 'offline');
       }
     })();
     return () => {
