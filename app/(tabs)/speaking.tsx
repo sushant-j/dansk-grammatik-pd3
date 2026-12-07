@@ -24,6 +24,7 @@ import { SpeakingD2 } from '../../src/ui/speaking/d2/SpeakingD2';
 import { CrashCourse } from '../../src/ui/speaking/crash/CrashCourse';
 import { HeardQuestion, RevealAllFab, ListenToggle } from '../../src/ui/speaking/Listening';
 import { ScoringPane } from '../../src/ui/speaking/ScoringPane';
+import { TalkMap } from '../../src/ui/speaking/TalkMap';
 import { SELECTION_PLAYS, SayBlock, SelectionPlayer } from '../../src/ui/speaking/SelectionPlayer';
 import { SpeakButton } from '../../src/ui/vocab/SpeakButton';
 import { isNatural, loadVoices, pickDanishVoice, useVoicePref } from '../../src/ui/vocab/danishVoice';
@@ -162,6 +163,7 @@ function TalkPane({ topic }: { topic: SpeakingTopic }) {
       {topic.monologue.map((m) => (
         <SectionCard key={m.heading} section={m} />
       ))}
+      <TalkMap topic={topic} />
     </View>
   );
 }

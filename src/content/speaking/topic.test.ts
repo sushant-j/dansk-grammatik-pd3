@@ -104,3 +104,21 @@ describe('follow-up probes', () => {
     expect(validateSpeakingTopic(base).some((p: string) => p.startsWith('probe incomplete'))).toBe(true);
   });
 });
+
+describe('the talk map', () => {
+  const branch = (name: string) => ({ name, opener: 'Først …', keywords: ['nøgleord'], link: 'Derfor', result: 'et resultat' });
+
+  it('accepts one branch per monologue section', () => {
+    const t = fixture();
+    t.map = { hub: 'Emnet', branches: t.monologue.map((m) => branch(m.heading)) };
+    expect(validateSpeakingTopic(t)).toEqual([]);
+  });
+
+  it('flags a branch count that does not match the talk, and a sentence as a key word', () => {
+    const t = fixture();
+    t.map = { hub: 'Emnet', branches: [branch('A'), { ...branch('B'), keywords: ['det her er en hel sætning med alt for mange ord'] }] };
+    const p = validateSpeakingTopic(t).join('\n');
+    expect(p).toMatch(/2 branches for 4 monologue sections/);
+    expect(p).toMatch(/is a sentence, not key words/);
+  });
+});

@@ -94,6 +94,26 @@ export interface ExampleTalk {
   words: TopicWord[];
 }
 
+/**
+ * The talk as a mind-map: the topic in the middle and one branch per
+ * monologue section (same order), each a few key words to remember it by.
+ */
+export interface TalkMap {
+  hub: string;
+  sub?: string;
+  branches: {
+    /** A short name for the paragraph, e.g. "Status". */
+    name: string;
+    /** The paragraph's first words, e.g. "Men kirken er ikke kun …". */
+    opener: string;
+    keywords: string[];
+    /** The linking word that closes the paragraph, e.g. "Derfor". */
+    link: string;
+    /** What it leads to, in a few words. */
+    result: string;
+  }[];
+}
+
 export interface SpeakingTopic {
   id: string;
   title: string;
@@ -108,6 +128,8 @@ export interface SpeakingTopic {
   factChecks: FactCheck[];
   /** Other talks, analysed (on this topic or another). Not held to this topic's 2-minute rules. */
   examples?: ExampleTalk[];
+  /** The talk as a mind-map, one branch per monologue section. */
+  map?: TalkMap;
 }
 
 /** Den Danske Ordbog entry, with recordings by native speakers for most words. */
@@ -199,6 +221,16 @@ export function validateSpeakingTopic(t: SpeakingTopic): string[] {
   if (new Set(urls).size !== urls.length) p.push('a reading source is listed twice');
   for (const u of [...urls, ...t.factChecks.map((f) => f.url)]) if (!/^https:\/\//.test(u)) p.push(`not an https link: ${u}`);
   for (const f of t.factChecks) if (!urls.includes(f.url)) p.push(`fact "${f.claim}" cites a source missing from the reading pack`);
+  if (t.map) {
+    if (!t.map.hub?.trim()) p.push('map: no hub');
+    if (t.map.branches.length !== t.monologue.length)
+      p.push(`map: ${t.map.branches.length} branches for ${t.monologue.length} monologue sections`);
+    for (const b of t.map.branches) {
+      if (!b.name?.trim() || !b.opener?.trim() || !b.link?.trim() || !b.result?.trim()) p.push(`map: branch "${b.name}" incomplete`);
+      if (!b.keywords?.length || b.keywords.length > 5) p.push(`map: branch "${b.name}" needs 1–5 key words`);
+      for (const k of b.keywords ?? []) if (k.split(/\s+/).length > 6) p.push(`map: "${k}" is a sentence, not key words`);
+    }
+  }
   const ids = new Set<string>();
   for (const e of t.examples ?? []) {
     if (ids.has(e.id)) p.push(`duplicate example id "${e.id}"`);
