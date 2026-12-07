@@ -92,3 +92,15 @@ describe('validateSpeakingTopic', () => {
     expect(shares[0].share).toBeCloseTo(0.75);
   });
 });
+
+describe('follow-up probes', () => {
+  it('records a probe and flags an incomplete one', async () => {
+    const { spokenTexts, validateSpeakingTopic } = await import('./topic');
+    const base = fixture();
+    base.followUps[0].followUp = { q: 'Hvordan det?', a: 'Sådan her, fordi det giver mening.', en: 'Like this.' };
+    expect(spokenTexts(base)).toContain('Hvordan det?');
+    expect(validateSpeakingTopic(base)).toEqual(validateSpeakingTopic(fixture()));
+    base.followUps[0].followUp = { q: 'Hvordan?', a: '', en: '' };
+    expect(validateSpeakingTopic(base).some((p: string) => p.startsWith('probe incomplete'))).toBe(true);
+  });
+});

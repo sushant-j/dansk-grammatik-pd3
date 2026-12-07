@@ -31,6 +31,8 @@ export interface FollowUp {
   /** A short model answer: answer, reason ("fordi …"), example. */
   a: string;
   en: string;
+  /** The examiner's likely probe after this answer ("Hvordan?", "Kan du give et eksempel?"), with its own model answer. */
+  followUp?: { q: string; a: string; en: string };
 }
 
 export interface TopicWord {
@@ -127,7 +129,7 @@ export function spokenTexts(t: SpeakingTopic): string[] {
     ...new Set([
       t.monologue.map((m) => m.da).join(' '),
       ...t.monologue.map((m) => m.da),
-      ...t.followUps.flatMap((f) => [f.q, f.a]),
+      ...t.followUps.flatMap((f) => [f.q, f.a, ...(f.followUp ? [f.followUp.q, f.followUp.a] : [])]),
       ...t.words.flatMap((g) => g.items.map((w) => w.da)),
       ...(t.examples ?? []).flatMap((e) => [
         ...e.sections.map((s) => s.da),
@@ -184,6 +186,9 @@ export function validateSpeakingTopic(t: SpeakingTopic): string[] {
     if (!t.followUps.some((f) => f.kind === k)) p.push(`no follow-up question of kind "${k}"`);
   }
   for (const f of t.followUps) if (!f.q?.trim() || !f.a?.trim() || !f.en?.trim()) p.push(`follow-up incomplete: "${f.q}"`);
+  for (const f of t.followUps)
+    if (f.followUp && (!f.followUp.q?.trim() || !f.followUp.a?.trim() || !f.followUp.en?.trim()))
+      p.push(`probe incomplete under: "${f.q}"`);
   const all = t.words.flatMap((g) => g.items);
   const seen = new Set<string>();
   for (const w of all) {

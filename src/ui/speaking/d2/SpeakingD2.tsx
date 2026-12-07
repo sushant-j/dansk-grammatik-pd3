@@ -25,6 +25,7 @@ import { Button, Card, Label, Txt, s } from '../../primitives';
 import { useTheme } from '../../theme';
 import { SpeakButton } from '../../vocab/SpeakButton';
 import { ScoringPane } from '../ScoringPane';
+import { RevealAllFab } from '../Listening';
 import { SelectionPlayer } from '../SelectionPlayer';
 import { PrepPane, TopicsPane } from './Browse';
 import { SimulatePane, type Mode } from './Simulate';
@@ -145,6 +146,7 @@ export function SpeakingD2({ switcher }: { switcher: React.ReactNode }) {
           </>
         )}
         {pane === 'scoring' ? <ScoringPane part={2} /> : null}
+        {(pane === 'simulate' && running) || (detail && (pane === 'prep' || pane === 'topics')) ? <RevealAllFab /> : null}
       </SelectionPlayer>
     </Screen>
   );

@@ -12,16 +12,21 @@ import { persistOptions } from '../profile/persistOptions';
 interface ListeningState {
   /** Hide question text until revealed. On by default: that's how the exam works. */
   listenFirst: boolean;
+  /** Show every hidden question at once (the floating button); this visit only, not saved. */
+  revealAll: boolean;
   hydrated: boolean;
   setListenFirst: (on: boolean) => void;
+  setRevealAll: (on: boolean) => void;
 }
 
 export const useListening = create<ListeningState>()(
   persist(
     (set) => ({
       listenFirst: true,
+      revealAll: false,
       hydrated: false,
       setListenFirst: (on) => set({ listenFirst: on }),
+      setRevealAll: (on) => set({ revealAll: on }),
     }),
     persistOptions('skema-listen-v1', (s: ListeningState) => ({ listenFirst: s.listenFirst })),
   ),

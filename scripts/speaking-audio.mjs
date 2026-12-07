@@ -67,7 +67,7 @@ function speakingTexts() {
     ...new Set([
       t.monologue.map((m) => m.da).join(' '),
       ...t.monologue.map((m) => m.da),
-      ...t.followUps.flatMap((f) => [f.q, f.a]),
+      ...t.followUps.flatMap((f) => [f.q, f.a, ...(f.followUp ? [f.followUp.q, f.followUp.a] : [])]),
       ...t.words.flatMap((g) => g.items.map((w) => w.da)),
       ...(t.examples ?? []).flatMap((e) => [
         ...e.sections.map((s) => s.da),

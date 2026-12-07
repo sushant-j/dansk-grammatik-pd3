@@ -21,7 +21,7 @@ import { Segmented } from '../../src/ui/Segmented';
 import { Button, Card, Label, Txt, s } from '../../src/ui/primitives';
 import { useTheme } from '../../src/ui/theme';
 import { SpeakingD2 } from '../../src/ui/speaking/d2/SpeakingD2';
-import { HeardQuestion, ListenToggle } from '../../src/ui/speaking/Listening';
+import { HeardQuestion, RevealAllFab, ListenToggle } from '../../src/ui/speaking/Listening';
 import { ScoringPane } from '../../src/ui/speaking/ScoringPane';
 import { SELECTION_PLAYS, SayBlock, SelectionPlayer } from '../../src/ui/speaking/SelectionPlayer';
 import { SpeakButton } from '../../src/ui/vocab/SpeakButton';
@@ -125,6 +125,7 @@ function SpeakingD1({ switcher }: { switcher: React.ReactNode }) {
         {pane === 'scoring' ? <ScoringPane /> : null}
         {pane === 'example' && topic.examples?.length ? <ExamplePane examples={topic.examples} /> : null}
       </SelectionPlayer>
+      {pane === 'questions' || pane === 'example' ? <RevealAllFab /> : null}
     </Screen>
   );
 }
@@ -377,10 +378,35 @@ function QuestionsPane({ topic }: { topic: SpeakingTopic }) {
 
 function QuestionCard({ item }: { item: FollowUp }) {
   const t = useTheme();
-  const [open, setOpen] = useState(false);
   return (
     <Card>
-      <HeardQuestion q={item.q} />
+      <HeardAnswer q={item.q} a={item.a} en={item.en} />
+      {item.followUp ? (
+        <View
+          style={{
+            marginTop: t.space(3),
+            paddingLeft: t.space(3),
+            borderLeftWidth: 2,
+            borderLeftColor: t.c.border,
+          }}
+        >
+          <Label>The examiner probes</Label>
+          <View style={{ marginTop: t.space(1) }}>
+            <HeardAnswer q={item.followUp.q} a={item.followUp.a} en={item.followUp.en} />
+          </View>
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+/** A question heard first (listening practice), with its model answer behind a toggle. */
+function HeardAnswer({ q, a, en }: { q: string; a: string; en: string }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <HeardQuestion q={q} />
       <Pressable
         onPress={() => setOpen((v) => !v)}
         accessibilityRole="button"
@@ -395,19 +421,19 @@ function QuestionCard({ item }: { item: FollowUp }) {
       {open ? (
         <View style={{ marginTop: t.space(2), gap: t.space(1.5) }}>
           <View style={[s.row, { gap: t.space(2), alignItems: 'flex-start' }]}>
-            <SayBlock text={item.a} style={{ flex: 1 }}>
+            <SayBlock text={a} style={{ flex: 1 }}>
               <Txt variant="body" style={{ lineHeight: 23 }}>
-                {item.a}
+                {a}
               </Txt>
             </SayBlock>
-            <SpeakButton text={item.a} label="the model answer" size="sm" />
+            <SpeakButton text={a} label="the model answer" size="sm" />
           </View>
           <Txt variant="label" color={t.c.textMuted} style={{ lineHeight: 19 }}>
-            {item.en}
+            {en}
           </Txt>
         </View>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
