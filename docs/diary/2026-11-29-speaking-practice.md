@@ -614,3 +614,56 @@ Nothing else.
 
 ### Future work
 - Move `ListenToggle` and `HeardQuestion` into `/src/ui/` when another screen, such as an oral-exam Q&A archive, adopts listening-first.
+
+## Step 15: Draft 8, official-form questions with probes, and "Reveal all text"
+
+**Author:** main (new question content written by a background agent, reviewed by main)
+
+### Prompt Context
+
+**Verbatim prompt:** Do you think this current draft is focussing enough on the "Religion i Denmark" part? [...] / Let's make it into draft 8. Also, I really liked this sentence about "Folkekirken folger mange danskere...". [...] / Based on this latest draft, should the questions be updated too? / Yes, go ahead. I am also thinking would it be possible to add some more questions? [...] And can you also show me an analysis of the questions added currently vs. the ones in the official material? Are we hitting the right level? / Also, for the practice mode, can you add a reveal all text option as a FAB/visible button?
+**Interpretation:**
+- Add the wider "religion i Danmark" frame to the talk.
+- Align the Q&A with the examiner's official question forms and add follow-up probes.
+- Add a floating button that reveals every hidden question at once.
+**Inferred intent:** Go into the exam having rehearsed the questions in the form the examiner will actually use.
+
+### What I did
+- **Draft 8** (private data):
+  - the intro names religious freedom (Grundloven § 67, sourced from lex.dk) and the other faith communities before narrowing to the folkekirke;
+  - the learner's favourite sentence, "følger mange danskere hele livet", moved into Hverdagen;
+  - two result sentences were tightened, and "Derfor" now appears once instead of three times.
+
+  The talk is 275 words.
+- **Comparison with the official forms:** 8 of 21 questions were anchored with "Du sagde …", none used the "…, men hvorfor tror du så, at …?" contrast form, and none had a follow-up probe. The SIRI booklet requires probes, and the SIRI video shows one after almost every answer.
+- **Rewritten questions:** an agent reworded the questions into the official forms and added 5 contrast questions and 4 position questions, for 30 in total. It also gave each question a probe with its own model answer.
+- **Code:**
+  - `FollowUp.followUp?` in `/src/content/speaking/topic.ts`, now in `spokenTexts` and checked by the validator, with a test;
+  - `/scripts/speaking-audio.mjs` records the probes;
+  - `QuestionCard` in `/app/(tabs)/speaking.tsx` shows the probe under "The examiner probes", listening-first.
+- **Audio:** 95 clips recorded and uploaded.
+- **Reveal all text:** `RevealAllFab` in `/src/ui/speaking/Listening.tsx`, backed by an unsaved `revealAll` flag in `/src/speaking/listening.ts`. It's a floating button, portalled to the page body, shown while listening practice is on:
+  - on the Delprøve 1 Q&A and Example panes;
+  - on Delprøve 2 runs and topic pages.
+
+### Why
+The exam's questions are built on the candidate's own words, and the probes are where an answer without a reason loses marks. The "reveal all" button turns a listening drill into a reading review in one tap.
+
+### What worked
+I checked the production build, served on the signed-in origin. The probes render. The floating button reveals every question and probe, then hides them again. 957 tests pass.
+
+### What didn't work
+The first attempt to load the production build hit the server before it had started. The navigation "ended without loading a page"; a retry worked.
+
+### What I learned
+A simple anchoring check ("does the question start with Du sagde …, and is the hook in the talk?") quickly showed which prepared questions an examiner could actually ask.
+
+### What was tricky
+The floating button needed a portal, because react-native-web's ScrollView traps `position: fixed`.
+
+### What warrants review
+- The button's position above the tab bar on small phones.
+- The two backup questions (falling membership, Store Bededag) are no longer anchored in the talk.
+
+### Future work
+Mark the 7 December 2026 day-set as used once the learner reports it.
