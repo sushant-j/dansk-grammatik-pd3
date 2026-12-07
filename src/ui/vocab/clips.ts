@@ -14,8 +14,11 @@ import { create } from 'zustand';
 
 const canPlay = Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.Audio !== 'undefined';
 
-/** Who registered a set of clips: the Delprøve 1 topic or the Delprøve 2 pack (src/speaking/). */
-export type ClipSource = 'd1' | 'd2';
+/**
+ * Who registered a set of clips: the Delprøve 1 topic or the Delprøve 2 pack
+ * (private, signed: src/speaking/), or the crash course (public static files).
+ */
+export type ClipSource = 'd1' | 'd2' | 'crash';
 
 interface ClipsState {
   /** Spoken text → playable URL, from every source together. */

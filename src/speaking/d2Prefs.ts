@@ -1,5 +1,5 @@
 /**
- * Speak tab choices kept on this device: which part (Delprøve 1 or 2) was
+ * Speak tab choices kept on this device: which part (Delprøve 1, 2 or the crash course) was
  * open last, and which Delprøve 2 topics have been practised (topic id →
  * date). Practice marks, not graded progress, so they are not synced.
  */
@@ -9,7 +9,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { persistOptions } from '../profile/persistOptions';
 
-export type SpeakPart = 'd1' | 'd2';
+/** Delprøve 1, Delprøve 2, or the crash course in spoken Danish. */
+export type SpeakPart = 'd1' | 'd2' | 'crash';
 
 interface SpeakPrefsState {
   part: SpeakPart;

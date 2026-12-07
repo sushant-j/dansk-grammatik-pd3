@@ -20,7 +20,13 @@
  * audio-d2.json ({ voices, fileVoices: { file → voice }, files, timings }):
  * the examiner's lines (d2ExaminerTexts) in da-DK-JeppeNeural, model answers
  * and phrases in the Delprøve 1 voice. Each set only cleans up its own folder.
- * All of it stays out of git and the bundle; `npm run speaking:upload` puts
+ * The crash course (src/content/speaking/crashCourse.ts) is generic, so its
+ * clips are public: public/audio/crash/ with the bundled manifest
+ * src/content/speaking/crash-audio.json; the questions it plays as heard
+ * (crashHeardTexts) in the examiner's voice. `--only d1|d2|crash` makes one
+ * set; `--parallel N` (default 4) sends N requests at once.
+ *
+ * The Delprøve 1 and 2 clips stay out of git and the bundle; `npm run speaking:upload` puts
  * it in owner-only Supabase storage.
  *
  * Word timings come from the Speech SDK's word-boundary events (the REST API
@@ -48,6 +54,9 @@ const manifestPath = join(dir, 'audio.json');
 const d2PackPath = join(dir, 'delproeve2.json');
 const d2OutDir = join(dir, 'audio-d2');
 const d2ManifestPath = join(dir, 'audio-d2.json');
+/** The crash course (generic, public): clips in public/ (served with the web app), manifest bundled. */
+const crashOutDir = join(root, 'public/audio/crash');
+const crashManifestPath = join(root, 'src/content/speaking/crash-audio.json');
 /** The examiner's voice in Delprøve 2 (model answers keep the Delprøve 1 voice). */
 const EXAMINER_VOICE = 'da-DK-JeppeNeural';
 
@@ -112,7 +121,7 @@ async function synthesize(text, voice, key, region) {
     // The free F0 tier allows only a few requests a minute: wait and retry. Over
     // the SDK's websocket a throttle can also arrive as a connection error.
     const throttled =
-      why.ErrorCode === sdk.CancellationErrorCode.TooManyRequests || /429|too ?many ?requests|throttl/i.test(details);
+      why.ErrorCode === sdk.CancellationErrorCode.TooManyRequests || /429|too ?many ?requests|throttl|1006|unable to contact server/i.test(details);
     if (throttled && attempt < 12) {
       process.stdout.write('(rate limit, waiting 10s)');
       await new Promise((r) => setTimeout(r, 10_000));
@@ -130,7 +139,7 @@ const sha = (buf) => createHash('sha1').update(buf).digest('hex').slice(0, 8);
  * the voice; a clip's name hashes voice + text. `save(files, timings)` writes
  * the manifest. Returns counts for the report.
  */
-async function syncClips({ texts, voiceOf, outDir, old, save, backfill, key, region }) {
+async function syncClips({ texts, voiceOf, outDir, old, save, backfill, key, region, parallel = 1 }) {
   mkdirSync(outDir, { recursive: true });
   const oldTimings = old.timings ?? {};
   const files = {};
@@ -139,36 +148,51 @@ async function syncClips({ texts, voiceOf, outDir, old, save, backfill, key, reg
   let timed = 0;
   let replaced = 0;
   let chars = 0;
-  try {
-    for (const text of texts) {
-      const voice = voiceOf(text);
-      const base = createHash('sha1').update(`${voice}|${text}`).digest('hex').slice(0, 16);
-      // A clip re-recorded for its timings carries a content hash: keep using it.
-      const prev = old.files?.[text];
-      let name = prev && prev.startsWith(base) && existsSync(join(outDir, prev)) ? prev : `${base}.mp3`;
-      const have = existsSync(join(outDir, name));
-      if (have && (oldTimings[name] || !backfill)) {
-        files[text] = name;
-        if (oldTimings[name]) timings[name] = oldTimings[name];
-        continue;
-      }
-      const got = await synthesize(text, voice, key, region);
-      chars += text.length;
-      if (!have) {
-        writeFileSync(join(outDir, name), got.audio);
-        made++;
-      } else if (!readFileSync(join(outDir, name)).equals(got.audio)) {
-        // Different audio from the same text: the timings fit only the new one.
-        name = `${base}-${sha(got.audio)}.mp3`;
-        writeFileSync(join(outDir, name), got.audio);
-        replaced++;
-      } else {
-        timed++;
-      }
+  // A pool of `parallel` workers takes the texts in turn; a throttled request waits and retries on its own.
+  const queue = [...texts];
+  let failed = null;
+  const work = async (text) => {
+    const voice = voiceOf(text);
+    const base = createHash('sha1').update(`${voice}|${text}`).digest('hex').slice(0, 16);
+    // A clip re-recorded for its timings carries a content hash: keep using it.
+    const prev = old.files?.[text];
+    let name = prev && prev.startsWith(base) && existsSync(join(outDir, prev)) ? prev : `${base}.mp3`;
+    const have = existsSync(join(outDir, name));
+    if (have && (oldTimings[name] || !backfill)) {
       files[text] = name;
-      timings[name] = got.timings;
-      process.stdout.write('.');
+      if (oldTimings[name]) timings[name] = oldTimings[name];
+      return;
     }
+    const got = await synthesize(text, voice, key, region);
+    chars += text.length;
+    if (!have) {
+      writeFileSync(join(outDir, name), got.audio);
+      made++;
+    } else if (!readFileSync(join(outDir, name)).equals(got.audio)) {
+      // Different audio from the same text: the timings fit only the new one.
+      name = `${base}-${sha(got.audio)}.mp3`;
+      writeFileSync(join(outDir, name), got.audio);
+      replaced++;
+    } else {
+      timed++;
+    }
+    files[text] = name;
+    timings[name] = got.timings;
+    process.stdout.write('.');
+  };
+  const worker = async () => {
+    while (queue.length && !failed) {
+      const text = queue.shift();
+      try {
+        await work(text);
+      } catch (e) {
+        failed = failed ?? e;
+      }
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: Math.max(1, parallel) }, worker));
+    if (failed) throw failed;
   } catch (e) {
     // Keep what is done if a run stops part-way: the clips are on disk, and their timings cost a synthesis each.
     save({ ...old.files, ...files }, { ...oldTimings, ...timings });
@@ -205,11 +229,14 @@ async function main() {
   }
   const vi = process.argv.indexOf('--voice');
   const backfill = process.argv.includes('--timings');
+  const pi = process.argv.indexOf('--parallel');
+  const parallel = pi > 0 ? Number(process.argv[pi + 1]) || 1 : 4;
+  const only = process.argv.indexOf('--only') > 0 ? process.argv[process.argv.indexOf('--only') + 1] : null;
   const old = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : { voice: '', files: {} };
   const voice = vi > 0 ? process.argv[vi + 1] : old.voice || 'da-DK-ChristelNeural';
 
   // ── Delprøve 1: the learner's own topic ──
-  if (existsSync(topicPath)) {
+  if ((!only || only === 'd1') && existsSync(topicPath)) {
     const r = await syncClips({
       texts: speakingTexts(),
       voiceOf: () => voice,
@@ -219,12 +246,13 @@ async function main() {
       backfill,
       key,
       region,
+      parallel,
     });
     report(`Delprøve 1, ${voice}`, r);
   }
 
   // ── Delprøve 2: the practice pack. Examiner lines in a second voice; own folder and manifest ──
-  if (existsSync(d2PackPath)) {
+  if ((!only || only === 'd2') && existsSync(d2PackPath)) {
     const { d2SpokenTexts, d2ExaminerTexts } = await import('../src/content/speaking/delproeve2.ts');
     const pack = JSON.parse(readFileSync(d2PackPath, 'utf8'));
     const examiner = d2ExaminerTexts(pack);
@@ -248,8 +276,29 @@ async function main() {
       backfill,
       key,
       region,
+      parallel,
     });
     report(`Delprøve 2, examiner ${voices.examiner}, answers ${voices.answer}`, r);
+  }
+
+  // ── The crash course: public and generic, so its clips are static files served with the app ──
+  if (!only || only === 'crash') {
+    const { crashSpokenTexts, crashHeardTexts } = await import('../src/content/speaking/crashCourse.ts');
+    const heard = crashHeardTexts();
+    const voices = { examiner: EXAMINER_VOICE, answer: voice };
+    const old = existsSync(crashManifestPath) ? JSON.parse(readFileSync(crashManifestPath, 'utf8')) : { files: {} };
+    const r = await syncClips({
+      texts: crashSpokenTexts(),
+      voiceOf: (text) => (heard.has(text) ? voices.examiner : voices.answer),
+      outDir: crashOutDir,
+      old,
+      save: (files, timings) => writeFileSync(crashManifestPath, JSON.stringify({ voices, files, timings }) + '\n'),
+      backfill,
+      key,
+      region,
+      parallel,
+    });
+    report(`Crash course, questions ${voices.examiner}, the rest ${voices.answer}`, r);
   }
 }
 

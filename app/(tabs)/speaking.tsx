@@ -21,6 +21,7 @@ import { Segmented } from '../../src/ui/Segmented';
 import { Button, Card, Label, Txt, s } from '../../src/ui/primitives';
 import { useTheme } from '../../src/ui/theme';
 import { SpeakingD2 } from '../../src/ui/speaking/d2/SpeakingD2';
+import { CrashCourse } from '../../src/ui/speaking/crash/CrashCourse';
 import { HeardQuestion, RevealAllFab, ListenToggle } from '../../src/ui/speaking/Listening';
 import { ScoringPane } from '../../src/ui/speaking/ScoringPane';
 import { SELECTION_PLAYS, SayBlock, SelectionPlayer } from '../../src/ui/speaking/SelectionPlayer';
@@ -43,11 +44,13 @@ const EXAMPLE_PANE: { key: Pane; label: string } = { key: 'example', label: 'Exa
 const PARTS: { key: SpeakPart; label: string }[] = [
   { key: 'd1', label: 'Delprøve 1' },
   { key: 'd2', label: 'Delprøve 2' },
+  { key: 'crash', label: 'Crash course' },
 ];
 
 /**
- * The Speak tab: PD3 oral Delprøve 1 (the learner's own prepared topic) or
- * Delprøve 2 (unprepared questions on two pictures, src/ui/speaking/d2/).
+ * The Speak tab: PD3 oral Delprøve 1 (the learner's own prepared topic),
+ * Delprøve 2 (unprepared questions on two pictures, src/ui/speaking/d2/), or
+ * the crash course in spoken Danish (src/ui/speaking/crash/).
  * The last part opened is remembered on this device.
  */
 export default function SpeakingScreen() {
@@ -63,6 +66,7 @@ export default function SpeakingScreen() {
     );
   }
   const switcher = <Segmented options={PARTS} value={part} onChange={setPart} />;
+  if (part === 'crash') return <CrashCourse switcher={switcher} />;
   return part === 'd2' ? <SpeakingD2 switcher={switcher} /> : <SpeakingD1 switcher={switcher} />;
 }
 
