@@ -1,6 +1,6 @@
 /**
  * The Delprøve 2 lists: Topics (exam days most likely for the learner first,
- * then days already used this sitting, then the other topics by theme) and
+ * then days already seen this sitting (they can repeat), then the other topics by theme) and
  * Prep (topics with preparation notes, by area). A tap opens the topic page.
  */
 
@@ -55,7 +55,7 @@ export function TopicsPane({ pack, onOpen }: { pack: D2Pack; onOpen: (id: string
 
       {used.length ? (
         <View style={{ gap: t.space(2) }}>
-          <SectionHead title={`Already used this sitting (${used.length})`} />
+          <SectionHead title={`Seen this sitting: can repeat (${used.length})`} />
           {used.map((set) => (
             <SetGroup key={set.id} pack={pack} set={set} practised={practised} onOpen={onOpen} />
           ))}

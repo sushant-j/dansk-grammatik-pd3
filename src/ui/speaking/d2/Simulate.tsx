@@ -35,6 +35,7 @@ import {
   dayLabel,
   filterTopics,
   orderSets,
+  pickAnySet,
   pickLikelySet,
   pickSituation,
   pickTopic,
@@ -310,6 +311,15 @@ export function SimulatePane({
                   }}
                   style={{ marginTop: t.space(3) }}
                 />
+                <Button
+                  tone="ghost"
+                  label="Random exam day (any set, as in the real draw)"
+                  onPress={() => {
+                    const d = pickAnySet(pack, Math.random, day?.id);
+                    if (d) openDay(d);
+                  }}
+                  style={{ marginTop: t.space(2) }}
+                />
                 <View style={{ marginTop: t.space(3) }}>
                   <Label color={t.c.accent}>Most likely ({likely.length})</Label>
                 </View>
@@ -325,7 +335,7 @@ export function SimulatePane({
                   style={[s.row, { gap: 4, marginTop: t.space(3) }]}
                 >
                   <Ionicons name={showUsed ? 'chevron-up' : 'chevron-down'} size={16} color={t.c.textMuted} />
-                  <Label>Already used this sitting ({used.length})</Label>
+                  <Label>Seen this sitting: can repeat ({used.length})</Label>
                 </Pressable>
                 {showUsed ? <View style={{ marginTop: t.space(1) }}>{used.map(dayRow)}</View> : null}
               </>

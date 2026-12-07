@@ -73,7 +73,7 @@ export function TopicPage({
         </Txt>
         <Txt variant="label" color={t.c.textMuted} style={{ marginTop: t.space(1), lineHeight: 19 }}>
           {area && set
-            ? `${area.title} · Emne ${SET_LETTERS[i]} · ${setLabel(set)}${set.status === 'likely' ? ' (likely)' : ' (already used)'}`
+            ? `${area.title} · Emne ${SET_LETTERS[i]} · ${setLabel(set)}${set.status === 'likely' ? ' (likely)' : ' (seen this sitting, can repeat)'}`
             : 'Not in a known exam day'}
           {practised ? ' · practised ✓' : ''}
         </Txt>

@@ -177,6 +177,17 @@ export function pickLikelySet(pack: Pick<D2Pack, 'sets'>, rng: Rng = Math.random
   return others[Math.min(others.length - 1, Math.floor(rng() * others.length))];
 }
 
+/**
+ * Any exam day, likely or already seen: days can repeat within a sitting
+ * (December 2026 repeated one on its fourth day), so this is the realistic draw.
+ */
+export function pickAnySet(pack: Pick<D2Pack, 'sets'>, rng: Rng = Math.random, avoid?: string): D2Set | null {
+  const pool = pack.sets ?? [];
+  if (!pool.length) return null;
+  const others = pool.length > 1 && avoid ? pool.filter((x) => x.id !== avoid) : pool;
+  return others[Math.min(others.length - 1, Math.floor(rng() * others.length))];
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "2024-12-02" → "2 Dec 2024" (no Date: no time zone shifts). */

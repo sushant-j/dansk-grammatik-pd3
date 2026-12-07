@@ -10,6 +10,7 @@ import {
   groupByTheme,
   likelyProgress,
   orderSets,
+  pickAnySet,
   pickLikelySet,
   pickSituation,
   pickTopic,
@@ -165,5 +166,15 @@ describe('Delprøve 2 exam days (sets)', () => {
     };
     expect(prepByArea(more)[0].topics.map(id)).toEqual(['2031-s-hjemmearbejde', '2030-s-cykler']);
     expect(prepByArea({ topics, sets: [] })).toEqual([]);
+  });
+});
+
+describe('pickAnySet', () => {
+  it('draws from every set, likely or seen, and avoids the one just used', async () => {
+    const { FIXTURE_PACK: D2_FIXTURE } = await import('./d2Fixture');
+    const sets = D2_FIXTURE.sets ?? [];
+    const ids = new Set([0, 0.5, 0.99].map((r) => pickAnySet(D2_FIXTURE, () => r)?.id));
+    for (const x of sets) expect(ids.has(x.id)).toBe(true);
+    if (sets.length > 1) expect(pickAnySet(D2_FIXTURE, () => 0, sets[0].id)?.id).not.toBe(sets[0].id);
   });
 });
