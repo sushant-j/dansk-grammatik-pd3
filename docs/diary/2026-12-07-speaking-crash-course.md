@@ -203,3 +203,102 @@ None in the repo.
 ### Future work
 
 A full read of the Q&A answers, if the learner wants one.
+
+## Step 5: Updating one figure in the talk, with sources (private data, no code)
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** "Tell me a bit about this part: [one sentence of the private talk, omitted here] Any reading material or summarized notes?" Then: "Let's go ahead and update the draft, notes, and questions, etc."
+
+**Interpretation:** explain the background to one number in the talk. Once the learner agreed, update the talk, the notes sheet, the Q&A, the words and the reading pack to match.
+
+**Inferred intent:** to be able to defend every number the examiner might ask about.
+
+### What I did
+
+The talk's figure came from a 2016 encyclopedia number and was out of date. I checked newer sources: lex.dk (2021), a 2023 diocese guide, and 2024 parish-council election statistics. A web-fetch subagent read lex.dk's "sogn" and "menighedsråd" entries. In the owner-only topic (Draft 10) I:
+- reworded the figure so it holds for any recent source;
+- updated the notes line;
+- added two follow-up questions with probes;
+- added five words, two reading cards and an updated fact check.
+
+I then recorded 15 new clips with `--only d1` and ran `npm run speaking:upload`.
+
+### Why
+
+The examiner can ask about any number. A figure that is true on every recent source is safer than a precise one that is out of date.
+
+### What worked
+
+The private-topic tests passed once the new clips existed. The upload reported Draft 10 saved, with 15 clips uploaded.
+
+### What didn't work
+
+Before recording, `src/content/speaking/private.test.ts` failed as expected: "has a recorded clip for every spoken text (else run npm run speaking:audio)". It passed after `node scripts/speaking-audio.mjs --only d1`.
+
+### What I learned
+
+Each fact check must cite a source that is in the reading pack (the validator enforces this), so a new fact needs its reading card first.
+
+### What was tricky
+
+The sources disagree because the count changes every year as parishes merge. The wording now avoids a precise number.
+
+### What warrants review
+
+None in the repo.
+
+### Future work
+
+None.
+
+## Step 6: The talk as a mind-map, in the app
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** "Can you make me a visual mind-map with just a few keywords for each topic? I want something more graphic to help me remember all of this." Then: "Each paragraph in a few words, I meant For my main 2 min draft". Then: "Can you add it in the app itself, below the text?"
+
+**Interpretation:** a mind-map of the Delprøve 1 talk: the topic in the middle and one branch per paragraph, each with a few key words. It was first made as a private page, then put in the Talk pane under the talk text.
+
+**Inferred intent:** a picture to remember the order and content of the talk by, next to the text and audio.
+
+### What I did
+
+I added an optional `map` to `SpeakingTopic` in `/src/content/speaking/topic.ts`: a hub, plus one branch per monologue section, each with a name, opener, keywords, linking word and result. The validator checks that there is one branch per section, 1–5 keywords each, and no full sentences; two tests in `/src/content/speaking/topic.test.ts` cover this. The new `/src/ui/speaking/TalkMap.tsx` renders it:
+- **Wide (600 px and up):** branches 1–3 above the dark topic band and 5 and 4 below it, each joined to the band by a coloured stem, so it reads clockwise.
+- **Narrow:** the hub, then the branches down a spine.
+- **Both:** a time bar from the sections' planned seconds, ending at 2:00.
+
+The branch colours are the sentence-diagram field hues, which already work in both themes. The map's words live only in the owner-only topic, which was uploaded with `npm run speaking:upload`.
+
+### Why
+
+The talk is personal, so its keywords must not reach the bundle. The reading column is capped at 760 px (`/src/ui/Screen.tsx`), which is too narrow for a true circle of five cards, so a ring of 3 + hub + 2 keeps the clockwise reading without measuring card heights.
+
+### What worked
+
+In the browser on the dev server with the real topic, the wide layout showed all five branches, the stems and the time bar. In a 390 px frame the spine layout had a scrollWidth of 390, so no horizontal scroll.
+
+### What didn't work
+
+The spare-seconds segment at the end of the time bar was too narrow, so its label showed as "+…". It now has a minimum width and shows "+3 s" over "2:00".
+
+### What I learned
+
+A 3-over-2 ring around a full-width hub keeps the clockwise order without absolute positioning or SVG, which matters here because the app has no SVG library.
+
+### What was tricky
+
+Keeping the map in step with the talk. The validator ties the branch count to the number of monologue sections, so a changed talk with a stale map fails the private test.
+
+### What warrants review
+
+The map's look on a real phone (only a 390 px browser frame was checked), and dark mode (not checked).
+
+### Future work
+
+Tapping a branch could play that section's clip.
