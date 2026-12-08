@@ -197,6 +197,11 @@ export function dayLabel(iso: string): string {
   return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1] ?? m[2]} ${m[1]}`;
 }
 
+/** The set marked as the learner's own exam day (the latest, if several): the Today cheat sheet. */
+export function examDaySet(pack: Pick<D2Pack, 'sets'>): D2Set | undefined {
+  return [...(pack.sets ?? [])].filter((x) => x.examDay).sort((a, b) => (b.examDay! < a.examDay! ? -1 : 1))[0];
+}
+
 /** "Set from 2 Dec 2024" */
 export function setLabel(set: Pick<D2Set, 'from'>): string {
   return `Set from ${dayLabel(set.from)}`;

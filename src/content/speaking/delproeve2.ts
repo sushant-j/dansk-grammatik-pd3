@@ -42,6 +42,8 @@ export interface D2Question {
   a: string;
   /** English gist of question and answer, one or two sentences. */
   en: string;
+  /** Cheat-sheet key words to build the answer from (3–5 short points), for the exam-day sheet. */
+  keys?: string[];
 }
 
 /** An obligatory question and the follow-ups the booklet lists after it. */
@@ -118,6 +120,8 @@ export interface D2Set {
   from: string;
   status: 'likely' | 'used';
   seen?: string[];
+  /** The learner's own exam day (YYYY-MM-DD) when this set is known to be the one examined: shown as the Today cheat sheet. */
+  examDay?: string;
   /** [work, society, health] topic ids: offered as A, B, C. */
   topics: [string, string, string];
 }
@@ -190,6 +194,8 @@ export function validateD2Pack(p: D2Pack): string[] {
   const q = (where: string, x: D2Question | undefined) => {
     if (!x) return out.push(`${where}: missing question`);
     if (!x.q?.trim() || !x.a?.trim() || !x.en?.trim()) out.push(`${where}: question, answer and English are all needed`);
+    if (x.keys && (x.keys.length < 2 || x.keys.length > 5)) out.push(`${where}: cheat-sheet needs 2–5 key words`);
+    for (const k of x.keys ?? []) if (words(k) > 7) out.push(`${where}: key "${k}" is a sentence, not key words`);
     const n = words(x.a ?? '');
     if (x.a && (n < 25 || n > 120)) out.push(`${where}: model answer is ${n} words; aim for 40–90`);
   };
@@ -217,6 +223,7 @@ export function validateD2Pack(p: D2Pack): string[] {
   for (const set of p.sets ?? []) {
     if (set.topics.length !== 3) out.push(`set ${set.id}: needs three topics`);
     for (const id of set.topics) if (!ids.has(id)) out.push(`set ${set.id}: unknown topic ${id}`);
+    if (set.examDay && !/^\d{4}-\d{2}-\d{2}$/.test(set.examDay)) out.push(`set ${set.id}: examDay must be YYYY-MM-DD`);
   }
   for (const [id, prep] of Object.entries(p.prep ?? {})) {
     if (!ids.has(id)) out.push(`prep ${id}: unknown topic`);

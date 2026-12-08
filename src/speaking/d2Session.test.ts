@@ -178,3 +178,21 @@ describe('pickAnySet', () => {
     if (sets.length > 1) expect(pickAnySet(D2_FIXTURE, () => 0, sets[0].id)?.id).not.toBe(sets[0].id);
   });
 });
+
+describe('exam-day cheat sheet', () => {
+  it('finds the set marked as the exam day, and validates cheat-sheet key words', async () => {
+    const { FIXTURE_PACK } = await import('./d2Fixture');
+    const { validateD2Pack } = await import('../content/speaking/delproeve2');
+    const { examDaySet } = await import('./d2Session');
+    const pack = structuredClone(FIXTURE_PACK);
+    expect(examDaySet(pack)).toBeUndefined();
+    const set = pack.sets![0];
+    set.examDay = '2026-12-08';
+    expect(examDaySet(pack)?.id).toBe(set.id);
+    const t = pack.topics.find((x) => x.id === set.topics[0])!;
+    t.second.question.keys = ['fordel', 'ulempe'];
+    expect(validateD2Pack(pack)).toEqual([]);
+    t.second.question.keys = ['det her er en hel sætning med alt for mange ord'];
+    expect(validateD2Pack(pack).join('\n')).toMatch(/2–5 key words|is a sentence/);
+  });
+});

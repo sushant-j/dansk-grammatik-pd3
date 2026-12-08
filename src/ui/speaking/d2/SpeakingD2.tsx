@@ -30,8 +30,10 @@ import { SelectionPlayer } from '../SelectionPlayer';
 import { PrepPane, TopicsPane } from './Browse';
 import { SimulatePane, type Mode } from './Simulate';
 import { TopicPage } from './TopicPage';
+import { TodaySheet } from './TodaySheet';
+import { examDaySet } from '../../../speaking/d2Session';
 
-type Pane = 'simulate' | 'prep' | 'patterns' | 'topics' | 'scoring';
+type Pane = 'today' | 'simulate' | 'prep' | 'patterns' | 'topics' | 'scoring';
 
 const PANES: { key: Pane; label: string }[] = [
   { key: 'simulate', label: 'Simulate' },
@@ -43,7 +45,7 @@ const PANES: { key: Pane; label: string }[] = [
 
 export function SpeakingD2({ switcher }: { switcher: React.ReactNode }) {
   const t = useTheme();
-  const [pane, setPane] = useState<Pane>('simulate');
+  const [pane, setPane] = useState<Pane | null>(null);
   /** A topic to start in Simulate, from its topic page (with a counter so the same one can be chosen again). */
   const [chosen, setChosen] = useState<{ id: string; n: number; mode?: Mode } | null>(null);
   /** The topic page open in place of the Topics or Prep pane. */
@@ -54,6 +56,11 @@ export function SpeakingD2({ switcher }: { switcher: React.ReactNode }) {
   /** A run is under way in Simulate: the intro gives way, so both pictures fit on a phone screen. */
   const [running, setRunning] = useState(false);
   const { width: vw } = useWindowDimensions();
+
+  // With the learner's exam-day set known, the cheat sheet comes first and opens by default.
+  const hasToday = !!(pack && examDaySet(pack));
+  const panes = hasToday ? [{ key: 'today' as Pane, label: 'Today' }, ...PANES] : PANES;
+  const current: Pane = pane ?? (hasToday ? 'today' : 'simulate');
 
   const open = (id: string) => {
     setDetail(id);
@@ -89,15 +96,15 @@ export function SpeakingD2({ switcher }: { switcher: React.ReactNode }) {
     <Screen
       ref={scroll}
       // A run on a wide screen: pictures and question side by side need more than the reading width.
-      maxWidth={running && pane === 'simulate' && vw >= 1000 ? 1240 : undefined}
+      maxWidth={running && current === 'simulate' && vw >= 1000 ? 1240 : undefined}
       contentContainerStyle={{
         padding: t.space(4),
         paddingBottom: t.space(12),
-        gap: running && pane === 'simulate' ? t.space(3) : t.space(4),
+        gap: running && current === 'simulate' ? t.space(3) : t.space(4),
       }}
     >
       {switcher}
-      {running && pane === 'simulate' ? null : (
+      {running && current === 'simulate' ? null : (
         <View>
           <Label color={t.c.accent}>PD3 mundtlig · Delprøve 2 · {pack.topics.length} topics</Label>
           <Txt variant="display" style={{ fontSize: 26, lineHeight: 32, marginTop: t.space(1) }}>
@@ -111,8 +118,8 @@ export function SpeakingD2({ switcher }: { switcher: React.ReactNode }) {
       )}
 
       <Segmented
-        options={PANES}
-        value={pane}
+        options={panes}
+        value={current}
         onChange={(p) => {
           setDetail(null);
           setPane(p);
@@ -122,14 +129,14 @@ export function SpeakingD2({ switcher }: { switcher: React.ReactNode }) {
 
       <SelectionPlayer timings={pack.audioTimings}>
         {/* Kept mounted (hidden) on the other panes, so a run and its recordings survive a look at Patterns. */}
-        <View style={pane === 'simulate' ? undefined : { display: 'none' }}>
+        <View style={current === 'simulate' ? undefined : { display: 'none' }}>
           <SimulatePane pack={pack} chosen={chosen} onActive={setRunning} />
         </View>
-        {detail && pane !== 'simulate' ? (
+        {detail && current !== 'simulate' ? (
           <TopicPage
             pack={pack}
             topicId={detail}
-            backLabel={pane === 'prep' ? 'Prep' : 'Topics'}
+            backLabel={current === 'prep' ? 'Prep' : 'Topics'}
             onBack={() => setDetail(null)}
             onPractise={(mode) => {
               setChosen((c) => ({ id: detail, n: (c?.n ?? 0) + 1, mode }));
@@ -140,13 +147,23 @@ export function SpeakingD2({ switcher }: { switcher: React.ReactNode }) {
           />
         ) : (
           <>
-            {pane === 'prep' ? <PrepPane pack={pack} onOpen={open} /> : null}
-            {pane === 'patterns' ? <PatternsPane pack={pack} /> : null}
-            {pane === 'topics' ? <TopicsPane pack={pack} onOpen={open} /> : null}
+            {current === 'today' ? (
+              <TodaySheet
+                pack={pack}
+                onPractise={(id, mode) => {
+                  setChosen((c) => ({ id, n: (c?.n ?? 0) + 1, mode }));
+                  setPane('simulate');
+                  toTop();
+                }}
+              />
+            ) : null}
+            {current === 'prep' ? <PrepPane pack={pack} onOpen={open} /> : null}
+            {current === 'patterns' ? <PatternsPane pack={pack} /> : null}
+            {current === 'topics' ? <TopicsPane pack={pack} onOpen={open} /> : null}
           </>
         )}
-        {pane === 'scoring' ? <ScoringPane part={2} /> : null}
-        {(pane === 'simulate' && running) || (detail && (pane === 'prep' || pane === 'topics')) ? <RevealAllFab /> : null}
+        {current === 'scoring' ? <ScoringPane part={2} /> : null}
+        {(current === 'simulate' && running) || (detail && (current === 'prep' || current === 'topics')) ? <RevealAllFab /> : null}
       </SelectionPlayer>
     </Screen>
   );
