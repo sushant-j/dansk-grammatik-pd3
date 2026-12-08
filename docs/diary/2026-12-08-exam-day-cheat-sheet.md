@@ -110,3 +110,61 @@ The translations were written by hand and not checked by a native speaker.
 ### Future work
 
 Full translations for the other topics, if wanted.
+
+## Step 3: The real exam sheet, with a new topic and a describe step
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** "/Users/sushant/Downloads/8_12_2026_PD3\ \(1\).pdf Slight change in the topics, just one of them. Check the PDF above, can you update the cheat sheet and /release"
+
+**Interpretation:** a PDF of the day's three topics (pictures and examiner booklet pages) replaces the guessed set. Update the Today cheat sheet to match it, then release.
+
+**Inferred intent:** to practise exactly what will be asked.
+
+### What I did
+
+I read the PDF, which has 9 pages. It differs from the guessed set in two topics, not one:
+- **Frivilligt arbejde** is the **2018 summer** version, not 2020. It is in the pack as `2018-s-frivilligt-arbejde-2`, and its pictures and questions match.
+- **Daginstitutioner (2022 summer, C)** replaces Kultur. It was not in the pack, because the past-paper folder has no 2022 summer booklet.
+
+At søge læge is unchanged.
+
+Both new booklets ask *"Vil du godt beskrive kort, hvad der sker i de to situationer?"* after the 10-second look, so I added an optional `D2Topic.describe` to `/src/content/speaking/delproeve2.ts`. It is recorded in the examiner's voice and validated. `/src/ui/speaking/d2/TodaySheet.tsx` shows it as "0 · Beskriv billederne". For a set first seen today, the sheet says "Today's sheet." instead of "The same three topics as on …".
+
+The data changes are owner-only:
+- **Daginstitutioner added in full:** I cropped its two pictures from page 4 with `pdftoppm` and PIL, copied the examiner text from the booklet pages, and wrote model answers, full English translations and key words.
+- **Describe step:** added to both topics.
+- **Frivilligt arbejde 2018:** key words and full English for its six questions.
+- **Sets:** a new set `set-2026-12-08` carries the `examDay`, which I removed from the earlier guess (`set-2024-12-03`). The pack is now v5.
+
+I recorded 16 clips with `--only d2` and uploaded them, together with the 2 new pictures.
+
+### Why
+
+The guessed set came from a schedule that repeats old exam days, but the actual sheet mixed topics from different sittings.
+
+### What worked
+
+The upload reported 16 clips and 2 pictures. On the dev server, Today showed Frivilligt arbejde (2018), Daginstitutioner and At søge læge, with all six pictures loading and both describe steps.
+
+### What didn't work
+
+`private-d2.test.ts` failed as expected before recording ("has a recorded clip for every spoken text"). It passed after `node scripts/speaking-audio.mjs --only d2`.
+
+### What I learned
+
+The PDF pages are scans, one JPEG per page (`pdfimages -list` showed a single 1134×1547 image on page 4). The pictures therefore have to be cropped out of the rendered page.
+
+### What was tricky
+
+The learner said one topic had changed, but the PDF showed a second, quieter change: a different year's version of Frivilligt arbejde.
+
+### What warrants review
+
+Simulate does not yet ask the describe step. The Daginstitutioner model answers were written today and not reviewed. The new set is added with status `used`, so it appears under "seen this sitting".
+
+### Future work
+
+Add the describe step to Simulate. After the exam, remove `examDay`.
