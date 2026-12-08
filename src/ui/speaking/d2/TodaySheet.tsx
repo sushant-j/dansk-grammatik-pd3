@@ -37,7 +37,7 @@ export function TodaySheet({
           Today’s three topics
         </Txt>
         <Txt variant="body" color={t.c.textMuted} style={{ marginTop: t.space(1), lineHeight: 22 }}>
-          The same three topics as on {dayLabel(set.from)}. You draw A, B or C. The examiner asks question 1 about one of the two pictures,
+          {set.from === set.examDay ? 'Today’s sheet.' : `The same three topics as on ${dayLabel(set.from)}.`} You draw A, B or C. The examiner asks question 1 about one of the two pictures,
           then always the broader question 2. Read the key words, say a full answer out loud, then check the model.
         </Txt>
       </Card>
@@ -68,6 +68,12 @@ function TopicSheet({ topic, letter, onPractise }: { topic: D2Topic; letter: str
         <Button label="Exam simulation" tone="ghost" onPress={() => onPractise('exam')} style={{ flexGrow: 1 }} />
       </View>
       <View style={{ gap: t.space(3), marginTop: t.space(3) }}>
+        {topic.describe ? (
+          <View style={{ paddingTop: t.space(3), borderTopWidth: 1, borderTopColor: t.c.border, gap: t.space(2) }}>
+            <Label color={t.c.accent}>0 · Beskriv billederne (after the 10 seconds)</Label>
+            <QuestionBlock q={topic.describe} />
+          </View>
+        ) : null}
         {topic.first.A ? <ChainBlock tag="1 · Billede A" chain={topic.first.A} /> : null}
         {topic.first.B ? <ChainBlock tag="1 · Billede B" chain={topic.first.B} /> : null}
         <ChainBlock tag="2 · Fordele og ulemper" chain={topic.second} />

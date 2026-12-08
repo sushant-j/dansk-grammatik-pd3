@@ -196,3 +196,18 @@ describe('exam-day cheat sheet', () => {
     expect(validateD2Pack(pack).join('\n')).toMatch(/2–5 key words|is a sentence/);
   });
 });
+
+describe('the describe-the-pictures step', () => {
+  it('is recorded (examiner voice for the question) and validated when a topic has one', async () => {
+    const { FIXTURE_PACK } = await import('./d2Fixture');
+    const { d2SpokenTexts, d2ExaminerTexts, validateD2Pack } = await import('../content/speaking/delproeve2');
+    const pack = structuredClone(FIXTURE_PACK);
+    const q = 'Vil du godt beskrive kort, hvad der sker i de to situationer?';
+    pack.topics[0].describe = { q, a: Array(8).fill('På billedet ser jeg nogle mennesker.').join(' '), en: 'Describe.' };
+    expect(d2SpokenTexts(pack)).toContain(q);
+    expect(d2ExaminerTexts(pack).has(q)).toBe(true);
+    expect(validateD2Pack(pack)).toEqual([]);
+    pack.topics[0].describe = { q, a: '', en: '' };
+    expect(validateD2Pack(pack).join('\n')).toMatch(/describe/);
+  });
+});

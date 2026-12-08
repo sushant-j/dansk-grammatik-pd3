@@ -74,6 +74,8 @@ export interface D2Topic {
   /** The examiner's opening: "Her er der to billeder, som viser …". */
   intro: string;
   pictures: [D2Picture, D2Picture];
+  /** "Vil du godt beskrive kort, hvad der sker i de to situationer?", when the booklet asks it after the 10-second look. */
+  describe?: D2Question;
   /** The first obligatory question, one per picture: the examiner picks one. */
   first: Partial<Record<Situation, D2Chain>>;
   /** The second, broader obligatory question. */
@@ -166,7 +168,13 @@ export function d2SpokenTexts(p: D2Pack): string[] {
     c ? [...(c.lead ? [c.lead] : []), c.question.q, c.question.a, ...c.followUps.flatMap((f) => [f.q, f.a])] : [];
   return [
     ...new Set([
-      ...p.topics.flatMap((t) => [t.intro, ...chain(t.first.A), ...chain(t.first.B), ...chain(t.second)]),
+      ...p.topics.flatMap((t) => [
+        t.intro,
+        ...(t.describe ? [t.describe.q, t.describe.a] : []),
+        ...chain(t.first.A),
+        ...chain(t.first.B),
+        ...chain(t.second),
+      ]),
       ...p.patterns.flatMap((x) => [x.frame, ...x.phrases.map((ph) => ph.da)]),
       // Prep pages: the Danish notes, words and phrases each have a play button.
       ...Object.values(p.prep ?? {}).flatMap((pr) => [
@@ -181,7 +189,9 @@ export function d2SpokenTexts(p: D2Pack): string[] {
 /** The examiner's lines (voiced differently from the model answers). */
 export function d2ExaminerTexts(p: D2Pack): Set<string> {
   const chain = (c?: D2Chain) => (c ? [...(c.lead ? [c.lead] : []), c.question.q, ...c.followUps.map((f) => f.q)] : []);
-  return new Set(p.topics.flatMap((t) => [t.intro, ...chain(t.first.A), ...chain(t.first.B), ...chain(t.second)]));
+  return new Set(
+    p.topics.flatMap((t) => [t.intro, ...(t.describe ? [t.describe.q] : []), ...chain(t.first.A), ...chain(t.first.B), ...chain(t.second)]),
+  );
 }
 
 const words = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
@@ -218,6 +228,7 @@ export function validateD2Pack(p: D2Pack): string[] {
     chain(`${w} first A`, t.first?.A ?? t.first?.B);
     if (t.first?.A && t.first?.B) chain(`${w} first B`, t.first.B);
     chain(`${w} second`, t.second);
+    if (t.describe) q(`${w} describe`, t.describe);
     if (!t.source?.trim()) out.push(`${w}: missing source`);
   }
   for (const set of p.sets ?? []) {
